@@ -1,866 +1,716 @@
-/**
- * Main application component
- * Manages flowchart state and coordinates all interactions
- */
-
-import { useState, useCallback, useRef, useEffect } from 'react';
-import { Flowchart, Node, Edge, Position } from './models/types';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  createFlowchart,
-  createNode,
-  addNode,
-  updateNode,
-  removeNode,
-  createEdge,
-  addEdge,
-  removeEdge,
-  applyDerivedFlowchart,
-} from './models/flowchart';
-import { Canvas } from './components/Canvas';
-import { Toolbar } from './components/Toolbar';
-import { PropertyPanel } from './components/PropertyPanel';
+  Background,
+  Controls,
+  MarkerType,
+  ReactFlow,
+  ReactFlowProvider,
+  SelectionMode,
+  useReactFlow,
+  type NodeChange,
+  type EdgeChange,
+} from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
+import {
+  AlertCircle,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  CheckCheck,
+  ChevronDown,
+  ClipboardPaste,
+  FilePlus2,
+  FolderOpen,
+  FolderTree,
+  GalleryVerticalEnd,
+  GitFork,
+  History,
+  ImageDown,
+  LayoutList,
+  ListTree,
+  MessageSquarePlus,
+  Plus,
+  Redo2,
+  Save,
+  Scan,
+  SquarePen,
+  StopCircle,
+  Undo2,
+  Waypoints,
+  X,
+} from 'lucide-react';
 import { FileExplorer } from './components/FileExplorer';
-import { useUndoRedo } from './hooks/useUndoRedo';
-import { getNodeDisplayText } from './models/nodeTag';
-
+import { SourceDialog } from './components/SourceDialog';
 import { usePlotFiles } from './hooks/usePlotFiles';
+import { useUndoRedo, type UseUndoRedoResult } from './hooks/useUndoRedo';
+import type { Flowchart, Position, ViewState } from './models/types';
+import { createFlowchart } from './models/flowchart';
+import { reconcileIds } from './domain/document';
+import {
+  Tools,
+  edgeTypes,
+  icons,
+  nodeTypes,
+  type Actions,
+  type CardModel,
+  type Paste,
+  type Selection,
+  type Update,
+} from './editor/Card';
+import { Inspector, Problems } from './editor/Inspector';
+import { arrange, below, height, makeRoom, topLeft, width } from './editor/layout';
+import {
+  duplicate,
+  indexGraph,
+  insert,
+  inspect,
+  kindOf,
+  kinds,
+  label,
+  lines,
+  link,
+  parseScript,
+  patch,
+  remove,
+  setLines,
+  type CardKind,
+} from './editor/graph';
+import { exportPicture } from './editor/picture';
 
+type WorkspaceProps = {
+  history: UseUndoRedoResult<Flowchart>;
+  files: ReturnType<typeof usePlotFiles>;
+  view: React.MutableRefObject<ViewState | null>;
+  clipboard: React.MutableRefObject<{ chart: Flowchart; ids: string[] } | null>;
+};
+const empty = { ids: [] };
 function App() {
   const [initial] = useState(() => createFlowchart());
-  const history = useUndoRedo<Flowchart>(initial);
-  const {
-    state: flowchart,
-    stateRef: flowchartRef,
-    setState: setFlowchart,
-    setStateWithHistory,
-    startTransaction,
-    commitTransaction,
-    undo,
-    redo,
-    canUndo,
-    canRedo,
-    isTransactionActive
-  } = history;
-
-  const [selectedNodeIds, setSelectedNodeIds] = useState<Set<string>>(new Set());
-  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
-  const [connectingFrom, setConnectingFrom] = useState<{
-    nodeId: string;
-    pointId: string;
-  } | null>(null);
-  const canvasRef = useRef<HTMLDivElement>(null);
-  const nodeIdCounter = useRef(0);
-  const canvasViewStateRef = useRef<{ x: number; y: number; scale: number } | null>(null);
-  const lastMouseCanvasPosRef = useRef<Position | null>(null);
-  const clipboardRef = useRef<{ nodes: Node[]; edges: Edge[]; bboxCenter: Position } | null>(null);
-
-  // Selection management functions
-  const selectNodes = useCallback((ids: string[] | Set<string>) => {
-    setSelectedNodeIds(new Set(ids));
-    setSelectedEdgeId(null);
-  }, []);
-
-  const clearSelection = useCallback(() => {
-    setSelectedNodeIds(new Set());
-    setSelectedEdgeId(null);
-  }, []);
-
-
-  // Undo/Redo Handlers
-  const handleUndo = useCallback(() => {
-    undo();
-    setSelectedNodeIds(new Set());
-    setSelectedEdgeId(null);
-    setConnectingFrom(null);
-  }, [undo]);
-
-  const handleRedo = useCallback(() => {
-    redo();
-    setSelectedNodeIds(new Set());
-    setSelectedEdgeId(null);
-    setConnectingFrom(null);
-  }, [redo]);
-
-  const isUndoableEdgeUpdate = (updates: Partial<Edge>): boolean => {
-    return 'color' in updates;
-  };
-
-  // Node operations
-  const handleAddNode = useCallback(() => {
-    // Calculate center of visible canvas area
-    let centerX = 400;
-    let centerY = 300;
-    
-    if (canvasViewStateRef.current && canvasRef.current) {
-      const viewState = canvasViewStateRef.current;
-      const rect = canvasRef.current.getBoundingClientRect();
-      
-      const visibleCenterX = (rect.width / 2 - viewState.x) / viewState.scale;
-      const visibleCenterY = (rect.height / 2 - viewState.y) / viewState.scale;
-      
-      centerX = visibleCenterX;
-      centerY = visibleCenterY;
-    }
-    
-    const newNode = createNode(
-      `node-${nodeIdCounter.current++}`,
-      { x: centerX, y: centerY },
-      { width: 150, height: 80 }
-    );
-    setStateWithHistory(applyDerivedFlowchart(addNode(flowchartRef.current, newNode)));
-  }, [flowchartRef, setStateWithHistory]);
-
-  const handleNodeMove = useCallback((nodeId: string, position: Position) => {
-    // During move (drag), we update state directly without history history is handled by transaction
-    const currentNode = flowchartRef.current.nodes.find((n) => n.id === nodeId);
-    if (!currentNode) return;
-
-    // If this node is in the selection and there are multiple selected nodes, move all of them
-    if (selectedNodeIds.has(nodeId) && selectedNodeIds.size > 1) {
-      const oldPos = currentNode.position;
-      const delta = {
-        x: position.x - oldPos.x,
-        y: position.y - oldPos.y,
-      };
-
-      // Update all selected nodes with the same delta
-      let updatedFlowchart = flowchartRef.current;
-      selectedNodeIds.forEach((id) => {
-        const node = updatedFlowchart.nodes.find((n) => n.id === id);
-        if (node) {
-          updatedFlowchart = updateNode(updatedFlowchart, id, {
-            position: {
-              x: node.position.x + delta.x,
-              y: node.position.y + delta.y,
-            },
-          });
-        }
-      });
-      setFlowchart(updatedFlowchart);
-    } else {
-      // Single node move
-      setFlowchart(updateNode(flowchartRef.current, nodeId, { position }));
-    }
-  }, [flowchartRef, setFlowchart, selectedNodeIds]);
-
-  const handleNodeUpdate = useCallback((nodeId: string, updates: Partial<Node>) => {
-    // Root node is read-only except position/size/connectionPoints (allow move/resize).
-    const currentNode = flowchartRef.current.nodes.find((n) => n.id === nodeId);
-    if (currentNode?.tag === 'root') {
-      const safeUpdates: Partial<Node> = {};
-      if (updates.position) safeUpdates.position = updates.position;
-      if (updates.size) safeUpdates.size = updates.size;
-      if (updates.connectionPoints) safeUpdates.connectionPoints = updates.connectionPoints;
-      // Ignore any other changes (tag/text/actor/backgroundColor/etc.)
-      updates = safeUpdates;
-    }
-
-    const changed = updateNode(flowchartRef.current, nodeId, updates);
-    if (isTransactionActive() && !updates.tag) setFlowchart(changed);
-    else setStateWithHistory(applyDerivedFlowchart(changed));
-  }, [flowchartRef, isTransactionActive, setFlowchart, setStateWithHistory]);
-
-  const handleNodeSelect = useCallback((nodeId: string | null) => {
-    if (nodeId === null) {
-      clearSelection();
-      return;
-    }
-
-    // If the clicked node is already selected, keep the current multi-selection.
-    // This is required so that dragging one of the selected nodes moves the whole group.
-    if (selectedNodeIds.has(nodeId)) {
-      setSelectedEdgeId(null);
-      return;
-    }
-
-    // Otherwise, single click replaces selection with this node
-    setSelectedNodeIds(new Set([nodeId]));
-    setSelectedEdgeId(null);
-  }, [clearSelection, selectedNodeIds]);
-
-  // Edge operations
-  const handleConnectionStart = useCallback((nodeId: string, pointId: string) => {
-    setConnectingFrom({ nodeId, pointId });
-  }, []);
-
-  const handleConnectionEnd = useCallback(
-    (nodeId: string, pointId: string) => {
-      if (!connectingFrom || connectingFrom.nodeId === nodeId) {
-        setConnectingFrom(null);
-        return;
-      }
-
-      // Check for duplicate edge
-      const fc = flowchartRef.current;
-      const duplicate = fc.edges.some(
-        (e) =>
-          e.sourceNodeId === connectingFrom.nodeId &&
-          e.sourcePointId === connectingFrom.pointId &&
-          e.targetNodeId === nodeId &&
-          e.targetPointId === pointId
-      );
-
-      if (duplicate) {
-        console.warn('连接已存在，跳过创建');
-        setConnectingFrom(null);
-        return;
-      }
-
-      const sourceExists = fc.nodes.some((n) => n.id === connectingFrom.nodeId);
-      const targetExists = fc.nodes.some((n) => n.id === nodeId);
-
-      if (!sourceExists || !targetExists) {
-        console.error('源节点或目标节点不存在');
-        setConnectingFrom(null);
-        return;
-      }
-
-      try {
-        const newEdge = createEdge(
-          `edge-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-          connectingFrom.nodeId,
-          connectingFrom.pointId,
-          nodeId,
-          pointId
-        );
-        setStateWithHistory(applyDerivedFlowchart(addEdge(fc, newEdge)));
-      } catch (error) {
-        console.error('创建连接失败:', error);
-      }
-
-      setConnectingFrom(null);
-    },
-    [connectingFrom, flowchartRef, setStateWithHistory]
-  );
-
-  const handleConnectionCancel = useCallback(() => {
-    setConnectingFrom(null);
-  }, []);
-
-  const handleEdgeSelect = useCallback((edgeId: string | null) => {
-    setSelectedEdgeId(edgeId);
-    setSelectedNodeIds(new Set());
-  }, []);
-
-  const handleEdgeDelete = useCallback((edgeId: string) => {
-    setStateWithHistory(applyDerivedFlowchart(removeEdge(flowchartRef.current, edgeId)));
-    setSelectedEdgeId(null);
-  }, [flowchartRef, setStateWithHistory]);
-
-  const handleEdgeUpdate = useCallback((edgeId: string, updates: Partial<Edge>) => {
-    const undoable = isUndoableEdgeUpdate(updates);
-    
-    if (!undoable) {
-       setFlowchart({
-        ...flowchartRef.current,
-        edges: flowchartRef.current.edges.map((edge) => (edge.id === edgeId ? { ...edge, ...updates } : edge)),
-      });
-      return;
-    }
-
-    if (isTransactionActive()) {
-        setFlowchart({
-            ...flowchartRef.current,
-            edges: flowchartRef.current.edges.map((edge) => (edge.id === edgeId ? { ...edge, ...updates } : edge)),
-        });
-    } else {
-        setStateWithHistory({
-            ...flowchartRef.current,
-            edges: flowchartRef.current.edges.map((edge) => (edge.id === edgeId ? { ...edge, ...updates } : edge)),
-        });
-    }
-  }, [flowchartRef, isUndoableEdgeUpdate, setFlowchart, setStateWithHistory, isTransactionActive]);
-
-  const handleNodeDelete = useCallback((nodeId: string) => {
-    const n = flowchartRef.current.nodes.find((x) => x.id === nodeId);
-    if (n?.tag === 'root') return;
-    setStateWithHistory(applyDerivedFlowchart(removeNode(flowchartRef.current, nodeId)));
-    const newSelection = new Set(selectedNodeIds);
-    newSelection.delete(nodeId);
-    setSelectedNodeIds(newSelection);
-  }, [flowchartRef, setStateWithHistory, selectedNodeIds]);
-
-  const files = usePlotFiles(history, canvasViewStateRef, chart => {
-    clearSelection();
-    setConnectingFrom(null);
-    nodeIdCounter.current = Math.max(0, ...chart.nodes.map(n => Number(n.id.match(/^node-(\d+)$/)?.[1] ?? 0))) + 1;
-  });
-  const currentFilePath = files.path;
-  const handleSave = (as = false) => files.save(as ? 'as' : 'save');
-
-  // Keyboard shortcuts
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229 || document.querySelector('dialog[open]')) return;
-      const active = document.activeElement as HTMLElement | null;
-      const isEditingText =
-        !!active &&
-        (active.tagName === 'INPUT' ||
-          active.tagName === 'TEXTAREA' ||
-          (active as HTMLElement).isContentEditable);
-
-      const isCtrlOrCmd = e.ctrlKey || e.metaKey;
-
-      if (isCtrlOrCmd && (e.key === 's' || e.key === 'S')) {
-        e.preventDefault();
-        void handleSave(e.shiftKey);
-        return;
-      }
-
-      if (isCtrlOrCmd && e.shiftKey && (e.key === 'z' || e.key === 'Z')) {
-        if (isEditingText) return;
-        e.preventDefault();
-        handleRedo();
-        return;
-      }
-
-      if (isCtrlOrCmd && (e.key === 'z' || e.key === 'Z')) {
-        if (isEditingText) return;
-        e.preventDefault();
-        handleUndo();
-        return;
-      }
-
-      // Copy (Ctrl/Cmd+C)
-      if (isCtrlOrCmd && (e.key === 'c' || e.key === 'C')) {
-        if (isEditingText) return;
-        if (selectedNodeIds.size > 0) {
-          e.preventDefault();
-          const nodesToCopy = flowchartRef.current.nodes
-            .filter((n) => selectedNodeIds.has(n.id) && n.tag !== 'root')
-            .map((n) => ({ ...n })); // Deep copy
-          
-          const edgesToCopy = flowchartRef.current.edges.filter((edge) => {
-            return selectedNodeIds.has(edge.sourceNodeId) && selectedNodeIds.has(edge.targetNodeId);
-          }).map((e) => ({ ...e })); // Deep copy
-
-          // Calculate bounding box center
-          if (nodesToCopy.length > 0) {
-            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-            nodesToCopy.forEach((node) => {
-              const left = node.position.x - node.size.width / 2;
-              const top = node.position.y - node.size.height / 2;
-              const right = node.position.x + node.size.width / 2;
-              const bottom = node.position.y + node.size.height / 2;
-              minX = Math.min(minX, left);
-              minY = Math.min(minY, top);
-              maxX = Math.max(maxX, right);
-              maxY = Math.max(maxY, bottom);
-            });
-            const bboxCenter: Position = {
-              x: (minX + maxX) / 2,
-              y: (minY + maxY) / 2,
-            };
-            clipboardRef.current = { nodes: nodesToCopy, edges: edgesToCopy, bboxCenter };
-          }
-        }
-        return;
-      }
-
-      // Paste (Ctrl/Cmd+V)
-      if (isCtrlOrCmd && (e.key === 'v' || e.key === 'V')) {
-        if (isEditingText) return;
-        if (clipboardRef.current && lastMouseCanvasPosRef.current) {
-          e.preventDefault();
-          const { nodes: nodesToPaste, edges: edgesToPaste, bboxCenter } = clipboardRef.current;
-          const pasteCenter = lastMouseCanvasPosRef.current;
-          const offset = {
-            x: pasteCenter.x - bboxCenter.x,
-            y: pasteCenter.y - bboxCenter.y,
-          };
-
-          // Create ID mapping
-          const idMap = new Map<string, string>();
-          nodesToPaste.forEach((node) => {
-            const newId = `node-${nodeIdCounter.current++}`;
-            idMap.set(node.id, newId);
-          });
-
-          const remapPoint = (node: string, point: string) => idMap.get(node)! + (point.startsWith(node + "-") ? point.slice(node.length) : "-" + point);
-          // Create new nodes with remapped IDs
-          const newNodes: Node[] = nodesToPaste.map((node) => {
-            const newId = idMap.get(node.id)!;
-            return {
-              ...node,
-              id: newId, stageId: undefined, choiceId: undefined,
-              optionOrder: node.optionOrder?.flatMap(k => idMap.get(k) ?? []),
-              position: {
-                x: node.position.x + offset.x,
-                y: node.position.y + offset.y,
-              },
-              connectionPoints: node.connectionPoints.map((cp) => {
-                const newCpId = remapPoint(node.id, cp.id);
-                return { ...cp, id: newCpId };
-              }),
-            };
-          });
-
-          // Create new edges with remapped IDs
-          const newEdges: Edge[] = edgesToPaste.map((edge) => {
-            const newSourceId = idMap.get(edge.sourceNodeId)!;
-            const newTargetId = idMap.get(edge.targetNodeId)!;
-            const newSourcePointId = remapPoint(edge.sourceNodeId, edge.sourcePointId);
-            const newTargetPointId = remapPoint(edge.targetNodeId, edge.targetPointId);
-            return {
-              ...edge,
-              id: `edge-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-              sourceNodeId: newSourceId,
-              targetNodeId: newTargetId,
-              sourcePointId: newSourcePointId,
-              targetPointId: newTargetPointId,
-            };
-          });
-
-          // Add nodes and edges to flowchart
-          let updatedFlowchart = flowchartRef.current;
-          newNodes.forEach((node) => {
-            updatedFlowchart = addNode(updatedFlowchart, node);
-          });
-          newEdges.forEach((edge) => {
-            updatedFlowchart = addEdge(updatedFlowchart, edge);
-          });
-          updatedFlowchart = applyDerivedFlowchart(updatedFlowchart);
-          setStateWithHistory(updatedFlowchart);
-
-          // Select the newly pasted nodes
-          setSelectedNodeIds(new Set(newNodes.map((n) => n.id)));
-        }
-        return;
-      }
-
-      if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (isEditingText) return;
-        if (selectedEdgeId) {
-          e.preventDefault();
-          handleEdgeDelete(selectedEdgeId);
-          return;
-        }
-        // Handle multi-select delete
-        if (selectedNodeIds.size > 0) {
-          e.preventDefault();
-          const nodesToDelete = Array.from(selectedNodeIds).filter((id) => {
-            const n = flowchartRef.current.nodes.find((x) => x.id === id);
-            return n && n.tag !== 'root';
-          });
-          if (nodesToDelete.length > 0) {
-            let updatedFlowchart = flowchartRef.current;
-            nodesToDelete.forEach((id) => {
-              updatedFlowchart = removeNode(updatedFlowchart, id);
-            });
-            setStateWithHistory(applyDerivedFlowchart(updatedFlowchart));
-            clearSelection();
-          }
-          return;
-        }
-        // Fallback to single node delete (for backward compatibility)
-        if (selectedNodeIds.size === 1) {
-          const nodeId = Array.from(selectedNodeIds)[0];
-          const n = flowchartRef.current.nodes.find((x) => x.id === nodeId);
-          if (n?.tag === 'root') return;
-          e.preventDefault();
-          handleNodeDelete(nodeId);
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [handleSave, handleUndo, handleRedo, selectedEdgeId, selectedNodeIds, handleEdgeDelete, handleNodeDelete, flowchartRef, setStateWithHistory, applyDerivedFlowchart, removeNode, clearSelection, addNode, addEdge]);
-
-  const handleExportPNG = useCallback(async () => {
-    try {
-      if (flowchart.nodes.length === 0) {
-        alert('没有节点可导出');
-        return;
-      }
-
-      const padding = 50;
-      let minX = Infinity,
-        minY = Infinity,
-        maxX = -Infinity,
-        maxY = -Infinity;
-
-      flowchart.nodes.forEach((node) => {
-        minX = Math.min(minX, node.position.x - node.size.width / 2);
-        minY = Math.min(minY, node.position.y - node.size.height / 2);
-        maxX = Math.max(maxX, node.position.x + node.size.width / 2);
-        maxY = Math.max(maxY, node.position.y + node.size.height / 2);
-      });
-
-      const width = maxX - minX + padding * 2;
-      const height = maxY - minY + padding * 2;
-      const offsetX = -minX + padding;
-      const offsetY = -minY + padding;
-
-      const canvas = document.createElement('canvas');
-      const scale = 2;
-      canvas.width = width * scale;
-      canvas.height = height * scale;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        alert('无法创建画布上下文');
-        return;
-      }
-
-      ctx.scale(scale, scale);
-      ctx.fillStyle = '#f5f5f5';
-      ctx.fillRect(0, 0, width, height);
-
-      flowchart.edges.forEach((edge) => {
-        const sourceNode = flowchart.nodes.find((n) => n.id === edge.sourceNodeId);
-        const targetNode = flowchart.nodes.find((n) => n.id === edge.targetNodeId);
-        if (!sourceNode || !targetNode) return;
-
-        const sourcePoint = sourceNode.connectionPoints.find((p) => p.id === edge.sourcePointId);
-        const targetPoint = targetNode.connectionPoints.find((p) => p.id === edge.targetPointId);
-        if (!sourcePoint || !targetPoint) return;
-
-        const sourceX = sourceNode.position.x + offsetX;
-        const sourceY = sourceNode.position.y + (sourcePoint.type === 'input' ? -sourceNode.size.height / 2 : sourceNode.size.height / 2) + offsetY;
-        const targetX = targetNode.position.x + offsetX;
-        const targetY = targetNode.position.y + (targetPoint.type === 'input' ? -targetNode.size.height / 2 : targetNode.size.height / 2) + offsetY;
-
-        const dx = targetX - sourceX;
-        const controlPoint1X = sourceX + dx * 0.5;
-        const controlPoint1Y = sourceY;
-        const controlPoint2X = targetX - dx * 0.5;
-        const controlPoint2Y = targetY;
-
-        ctx.beginPath();
-        ctx.moveTo(sourceX, sourceY);
-        ctx.bezierCurveTo(controlPoint1X, controlPoint1Y, controlPoint2X, controlPoint2Y, targetX, targetY);
-        ctx.strokeStyle = edge.color || '#666';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        const angle = Math.atan2(targetY - controlPoint2Y, targetX - controlPoint2X);
-        const arrowLength = 10;
-        const arrowWidth = 6;
-        const arrowX = targetX - Math.cos(angle) * arrowLength;
-        const arrowY = targetY - Math.sin(angle) * arrowLength;
-
-        ctx.beginPath();
-        ctx.moveTo(targetX, targetY);
-        ctx.lineTo(arrowX - arrowWidth * Math.sin(angle), arrowY + arrowWidth * Math.cos(angle));
-        ctx.lineTo(arrowX + arrowWidth * Math.sin(angle), arrowY - arrowWidth * Math.cos(angle));
-        ctx.closePath();
-        ctx.fillStyle = edge.color || '#666';
-        ctx.fill();
-      });
-
-      flowchart.nodes.forEach((node) => {
-        const x = node.position.x - node.size.width / 2 + offsetX;
-        const y = node.position.y - node.size.height / 2 + offsetY;
-
-        ctx.fillStyle = node.backgroundColor;
-        ctx.strokeStyle = '#1976d2';
-        ctx.lineWidth = 2;
-        const radius = 8;
-        ctx.beginPath();
-        ctx.moveTo(x + radius, y);
-        ctx.lineTo(x + node.size.width - radius, y);
-        ctx.quadraticCurveTo(x + node.size.width, y, x + node.size.width, y + radius);
-        ctx.lineTo(x + node.size.width, y + node.size.height - radius);
-        ctx.quadraticCurveTo(x + node.size.width, y + node.size.height, x + node.size.width - radius, y + node.size.height);
-        ctx.lineTo(x + radius, y + node.size.height);
-        ctx.quadraticCurveTo(x, y + node.size.height, x, y + node.size.height - radius);
-        ctx.lineTo(x, y + radius);
-        ctx.quadraticCurveTo(x, y, x + radius, y);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = '#333';
-        ctx.font = '14px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-
-        const paddingX = 10;
-        const maxTextWidth = Math.max(10, node.size.width - paddingX * 2);
-        const lineHeight = 18;
-
-        const wrapLine = (text: string): string[] => {
-          const trimmed = text.replace(/\r/g, '');
-          if (!trimmed) return [''];
-
-          const result: string[] = [];
-          let current = '';
-
-          const tokens = trimmed.includes(' ') ? trimmed.split(/(\s+)/) : Array.from(trimmed);
-
-          for (const token of tokens) {
-            const test = current + token;
-            if (ctx.measureText(test).width <= maxTextWidth) {
-              current = test;
-              continue;
-            }
-
-            if (current.trim().length > 0) {
-              result.push(current.trimEnd());
-              current = token.trimStart();
-              continue;
-            }
-
-            let chunk = '';
-            for (const ch of Array.from(token)) {
-              const t = chunk + ch;
-              if (ctx.measureText(t).width <= maxTextWidth) {
-                chunk = t;
-              } else {
-                if (chunk) result.push(chunk);
-                chunk = ch;
-              }
-            }
-            current = chunk;
-          }
-
-          if (current.length > 0) result.push(current.trimEnd());
-          return result.length ? result : [''];
-        };
-
-        const manualLines = getNodeDisplayText(node).split('\n');
-        const wrappedLines = manualLines.flatMap((l) => wrapLine(l));
-
-        const maxLines = Math.max(1, Math.floor((node.size.height - 12) / lineHeight));
-        let finalLines = wrappedLines;
-        if (wrappedLines.length > maxLines) {
-          finalLines = wrappedLines.slice(0, maxLines);
-          const lastIdx = finalLines.length - 1;
-          const ellipsis = '…';
-          let last = finalLines[lastIdx];
-          while (last.length > 0 && ctx.measureText(last + ellipsis).width > maxTextWidth) {
-            last = last.slice(0, -1);
-          }
-          finalLines[lastIdx] = (last || '').trimEnd() + ellipsis;
-        }
-
-        const startY = node.position.y + offsetY - ((finalLines.length - 1) * lineHeight) / 2;
-        finalLines.forEach((line, index) => {
-          ctx.fillText(line, node.position.x + offsetX, startY + index * lineHeight);
-        });
-      });
-
-      const dataURL = canvas.toDataURL('image/png');
-
-      let defaultFileName = 'flowchart.png';
-      if (currentFilePath) {
-        const pathParts = currentFilePath.split(/[/\\]/);
-        const fileName = pathParts[pathParts.length - 1];
-        if (fileName) {
-          const nameWithoutExt = fileName.replace(/\.json$/, '');
-          defaultFileName = `${nameWithoutExt}.png`;
-        }
-      }
-
-      if (window.electronAPI) {
-        const result = await window.electronAPI.exportImage(dataURL, 'png', defaultFileName);
-        if (result.success) {
-          alert('PNG 导出成功');
-        } else {
-          alert('PNG 导出失败');
-        }
-      } else {
-        const a = document.createElement('a');
-        a.href = dataURL;
-        a.download = defaultFileName;
-        a.click();
-      }
-    } catch (error) {
-      console.error('Failed to export PNG:', error);
-      alert('导出 PNG 失败: ' + (error instanceof Error ? error.message : String(error)));
-    }
-  }, [flowchart, currentFilePath]);
-
-  const handleExportSVG = useCallback(async () => {
-    const svg = generateSVG(flowchart);
-
-    if (window.electronAPI) {
-      await window.electronAPI.exportImage(svg, 'svg');
-    } else {
-      const blob = new Blob([svg], { type: 'image/svg+xml' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'flowchart.svg';
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-  }, [flowchart]);
-
-  const generateSVG = (fc: Flowchart): string => {
-    const padding = 50;
-    let minX = Infinity,
-      minY = Infinity,
-      maxX = -Infinity,
-      maxY = -Infinity;
-
-    fc.nodes.forEach((node) => {
-      minX = Math.min(minX, node.position.x - node.size.width / 2);
-      minY = Math.min(minY, node.position.y - node.size.height / 2);
-      maxX = Math.max(maxX, node.position.x + node.size.width / 2);
-      maxY = Math.max(maxY, node.position.y + node.size.height / 2);
-    });
-
-    const width = maxX - minX + padding * 2;
-    const height = maxY - minY + padding * 2;
-    const offsetX = -minX + padding;
-    const offsetY = -minY + padding;
-
-    let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">`;
-    svg += `<rect width="${width}" height="${height}" fill="#f5f5f5"/>`;
-
-    fc.edges.forEach((edge) => {
-      const sourceNode = fc.nodes.find((n) => n.id === edge.sourceNodeId);
-      const targetNode = fc.nodes.find((n) => n.id === edge.targetNodeId);
-      if (!sourceNode || !targetNode) return;
-
-      const sourcePoint = sourceNode.connectionPoints.find((p) => p.id === edge.sourcePointId);
-      const targetPoint = targetNode.connectionPoints.find((p) => p.id === edge.targetPointId);
-      if (!sourcePoint || !targetPoint) return;
-
-      const x1 = sourceNode.position.x + sourcePoint.position.x + offsetX;
-      const y1 = sourceNode.position.y + sourcePoint.position.y + offsetY;
-      const x2 = targetNode.position.x + targetPoint.position.x + offsetX;
-      const y2 = targetNode.position.y + targetPoint.position.y + offsetY;
-
-      const dx = x2 - x1;
-      const controlX1 = x1 + dx * 0.5;
-      const controlY1 = y1;
-      const controlX2 = x2 - dx * 0.5;
-      const controlY2 = y2;
-
-      svg += `<path d="M ${x1} ${y1} C ${controlX1} ${controlY1}, ${controlX2} ${controlY2}, ${x2} ${y2}" 
-        stroke="#666" stroke-width="2" fill="none" marker-end="url(#arrowhead)"/>`;
-    });
-
-    svg += `<defs><marker id="arrowhead" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
-      <polygon points="0 0, 10 3, 0 6" fill="#666"/>
-    </marker></defs>`;
-
-    fc.nodes.forEach((node) => {
-      const x = node.position.x - node.size.width / 2 + offsetX;
-      const y = node.position.y - node.size.height / 2 + offsetY;
-      svg += `<rect x="${x}" y="${y}" width="${node.size.width}" height="${node.size.height}" 
-        fill="${node.backgroundColor}" stroke="#1976d2" stroke-width="2" rx="8"/>`;
-      const nodeText = getNodeDisplayText(node).replace(/\n/g, ' ');
-      svg += `<text x="${node.position.x + offsetX}" y="${node.position.y + offsetY}" 
-        text-anchor="middle" dominant-baseline="middle" font-size="14" font-weight="500" fill="#333">${escapeXML(
-        nodeText
-      )}</text>`;
-    });
-
-    svg += '</svg>';
-    return svg;
-  };
-
-  const escapeXML = (str: string): string => {
-    return str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&apos;');
-  };
-
-  // For PropertyPanel: show properties of first selected node (or null if none)
-  const selectedNodeId = selectedNodeIds.size > 0 ? Array.from(selectedNodeIds)[0] : null;
-  const selectedNode = flowchart.nodes.find((n) => n.id === selectedNodeId) || null;
-  const selectedEdge = flowchart.edges.find((e) => e.id === selectedEdgeId) || null;
-
+  const history = useUndoRedo(initial);
+  const view = useRef<ViewState | null>(null);
+  const files = usePlotFiles(history, view);
+  const clipboard = useRef<WorkspaceProps['clipboard']['current']>(null);
   return (
-    <div className="appShell">
-      <Toolbar
-        onUndo={handleUndo}
-        canUndo={canUndo}
-        onRedo={handleRedo}
-        canRedo={canRedo}
-        onSave={() => handleSave()}
-        onLoad={() => files.open()}
-        onSaveAs={() => files.save('as')}
-        onExportSource={() => files.save('export')}
-        onImport={() => files.open(undefined, true)}
-        onNew={files.newFile}
-        onRecover={files.showRecovery}
-        draftCount={files.draftCount}
-        dirty={files.dirty}
-        title={flowchart.plot.title}
-        onExportPNG={handleExportPNG}
-        onExportSVG={handleExportSVG}
-        currentFilePath={currentFilePath}
-      />
-      {files.modal}
-      <div className="workbench">
-        <div className="paneLeft">
-          <FileExplorer
-            projectPath={files.project}
-            onNewProject={() => files.folder(true)}
-            onOpenProject={() => files.folder()}
-            onLoadFile={file => files.open(file)}
-            revision={files.revision}
-            currentPath={files.path}
-            onFilePathChanged={files.renamed}
-          />
-        </div>
-        <div ref={canvasRef} className="paneCenter">
-          <Canvas
-            key={files.session}
-            flowchart={flowchart}
-            selectedNodeIds={selectedNodeIds}
-            selectedEdgeId={selectedEdgeId}
-            onNodeSelect={handleNodeSelect}
-            onNodesSelect={selectNodes}
-            onClearSelection={clearSelection}
-            onEdgeSelect={handleEdgeSelect}
-            onNodeMove={handleNodeMove}
-            onNodeUpdate={handleNodeUpdate}
-            onEdgeDelete={handleEdgeDelete}
-            connectingFrom={connectingFrom}
-            onConnectionStart={handleConnectionStart}
-            onConnectionEnd={handleConnectionEnd}
-            onConnectionCancel={handleConnectionCancel}
-            onViewStateChange={(viewState) => {
-              canvasViewStateRef.current = viewState;
-              files.setViewport(viewState);
-            }}
-            onMouseMove={(pos) => {
-              lastMouseCanvasPosRef.current = pos;
-            }}
-            initialViewState={canvasViewStateRef.current || undefined}
-            canvasRef={canvasRef}
-            onNodeInteractionStart={startTransaction}
-            onNodeInteractionEnd={commitTransaction}
-          />
-          <button
-            className="fabAddNode"
-            title="添加节点"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleAddNode();
-            }}
-            onMouseDown={(e) => e.stopPropagation()}
-          >
-            +
-          </button>
-        </div>
-        <div className="paneRight">
-          <PropertyPanel key={files.session}
-            plot={flowchart.plot}
-            onPlotChange={plot => setStateWithHistory({ ...flowchartRef.current, plot })}
-            node={selectedNode}
-            edge={selectedEdge}
-            onNodeUpdate={(nodeId, updates) => handleNodeUpdate(nodeId, updates)}
-            onNodeDelete={handleNodeDelete}
-            onEdgeUpdate={handleEdgeUpdate}
-            onEdgeDelete={handleEdgeDelete}
-          />
-        </div>
-      </div>
-      <div className="plot-status" role="status">
-        <span>{files.dirty ? '未保存' : files.path ? '已保存' : '新建草稿'}　{files.notice}</span>
-        <span>{flowchart.nodes.length} 个节点　{flowchart.edges.length} 条连线</span>
-      </div>
-    </div>
+    <ReactFlowProvider key={files.session}>
+      <Workspace files={files} history={history} view={view} clipboard={clipboard} />
+    </ReactFlowProvider>
   );
 }
 
+function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
+  const { state, stateRef, setState, setStateWithHistory, startTransaction, commitTransaction } = history;
+  const graph = useMemo(() => indexGraph(state), [state]);
+  const issues = useMemo(() => inspect(state, graph), [state, graph]);
+  const [s, select] = useState<Selection>(empty);
+  const [problems, showProblems] = useState(false);
+  const [project, showProject] = useState(false);
+  const [layoutHint, hint] = useState(
+    () => graph.cards.some((n) => kindOf(n) === 'passage' && !n.rows) && makeRoom(state) !== state
+  );
+  const [paste, setPaste] = useState<Paste>();
+  const [importText, setImportText] = useState('');
+  const [menu, showMenu] = useState(false);
+  const [error, setError] = useState('');
+  const rf = useReactFlow<CardModel>();
+  const area = useRef<HTMLDivElement>(null);
+  const drag = useRef(false);
+  const lastPointer = useRef<Position>();
+  const allRows = state.nodes.flatMap((n) => lines(n));
+  const actors = Array.from(
+    new Set([
+      ...allRows
+        .slice()
+        .reverse()
+        .flatMap((r) => (r.actor ? [r.actor] : [])),
+      ...state.plot.resources.actors.map((a) => a.name),
+    ])
+  );
+  const stageCount = allRows.filter((r) => r.kind === 'stage').length;
+  const optionCount = state.nodes.filter((n) => n.tag === 'option').length;
+  const talks = allRows.filter((r) => r.kind === 'dialogue');
+  const words = talks.reduce((sum, r) => sum + r.text.replace(/\s/g, '').length, 0);
+  const selected = graph.all.get(s.ids[0]);
+
+  const edit = useCallback(
+    (fn: Update) => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      commitTransaction();
+      const prev = stateRef.current;
+      const next = fn(prev);
+      if (next !== prev) setStateWithHistory(makeRoom(next, prev));
+    },
+    [commitTransaction, setStateWithHistory, stateRef]
+  );
+  const type = (fn: Update) => setState(makeRoom(fn(stateRef.current), stateRef.current));
+  const viewport = (pos: ViewState) => {
+    view.current = pos;
+    files.setViewport(pos);
+  };
+  const fit = () => requestAnimationFrame(() => void rf.fitView({ padding: 0.16, maxZoom: 1, duration: 200 }));
+  const organize = () => {
+    hint(false);
+    edit(arrange);
+    fit();
+  };
+  const locate = (id: string, row?: string) => {
+    const n = graph.all.get(id);
+    if (!n) return;
+    if (row && n.folded) edit((c) => patch(c, id, { folded: false }));
+    select({ ids: [id], row });
+    const size = area.current!.clientHeight;
+    void rf.setCenter(n.position.x, topLeft(n).y + Math.min(height(n, graph), size - 100) / 2, { zoom: 1 });
+    if (row) focus(id, row);
+  };
+  function focus(id: string, key?: string) {
+    select({ ids: [id], row: key });
+    let tries = 0;
+    const seek = () => {
+      const box = area.current;
+      if (!box) return;
+      const card = box.querySelector<HTMLElement>('[data-node="' + CSS.escape(id) + '"]');
+      const el = key
+        ? card?.querySelector<HTMLTextAreaElement>('[data-row="' + CSS.escape(key) + '"] textarea')
+        : card;
+      if ((!el || !el.offsetWidth || getComputedStyle(el).visibility === 'hidden') && ++tries < 10) {
+        requestAnimationFrame(seek);
+        return;
+      }
+      const target = el ?? card;
+      if (!target) return;
+      if (el instanceof HTMLTextAreaElement) {
+        el.focus({ preventScroll: true });
+        el.setSelectionRange(el.value.length, el.value.length);
+      }
+      const r = target.getBoundingClientRect(),
+        a = box.getBoundingClientRect();
+      const v = rf.getViewport();
+      const dy = r.bottom > a.bottom - 80 ? a.bottom - 140 - r.bottom : r.top < a.top + 40 ? a.top + 90 - r.top : 0;
+      const dx = r.left < a.left + 32 || r.right > a.right - 32 ? (a.left + a.right - r.left - r.right) / 2 : 0;
+      if (dx || dy) void rf.setViewport({ ...v, x: v.x + dx, y: v.y + dy });
+    };
+    requestAnimationFrame(seek);
+  }
+  function center() {
+    const a = area.current!.getBoundingClientRect();
+    return rf.screenToFlowPosition({ x: a.left + a.width / 2, y: a.top + a.height / 2 });
+  }
+  function add(tag: CardKind, from?: string, edge?: string, pos?: Position) {
+    const old = graph.edges.find((e) => e.id === edge);
+    const source = old?.sourceNodeId ?? from;
+    const owner = source && graph.all.get(graph.parent(source));
+    let at = pos ?? center();
+    if (owner && !pos) {
+      const choices = graph.options(owner);
+      at = below(
+        owner,
+        graph,
+        choices.length ? (choices.findIndex((o) => o.id === source) - (choices.length - 1) / 2) * 398 : 0
+      );
+      if (old) {
+        const dest = graph.all.get(old.targetNodeId)!;
+        if (topLeft(dest).y > topLeft(owner).y)
+          at = { x: dest.position.x, y: Math.min(at.y, topLeft(dest).y + 48) };
+        else at.x += 395;
+      }
+    }
+    const result = insert(stateRef.current, tag, at, source, edge);
+    edit(() => result.chart);
+    const n = result.chart.nodes.find((t) => t.id === result.id)!;
+    focus(n.id, n.rows?.[0]?.id ?? n.optionOrder?.[0]);
+  }
+  function addFromSelection(tag: CardKind) {
+    if (s.edge && tag === 'passage') {
+      add(tag, undefined, s.edge);
+      return;
+    }
+    const only = graph.cards.length === 1 ? graph.cards[0] : undefined;
+    const source = graph.all.get(s.row ?? '')?.tag === 'option' ? graph.all.get(s.row!) : (selected ?? only);
+    const auto =
+      source &&
+      !source.explicitEnd &&
+      !source.optionOrder &&
+      source.tag !== 'choiceFlag' &&
+      source.tag !== 'end' &&
+      !state.edges.some((e) => e.sourceNodeId === source.id);
+    add(tag, auto ? source.id : undefined);
+  }
+  function openPaste(text = '') {
+    const id = selected && lines(selected).length ? selected.id : '';
+    const rows = id && selected ? lines(selected) : [];
+    const replace = rows.length === 1 && rows[0].kind === 'dialogue' && !rows[0].text && !rows[0].actor;
+    const at = replace ? 0 : rows.length;
+    setPaste({ id, at, rows: parseScript(text), replace });
+    setImportText(text);
+  }
+  function applyPaste() {
+    if (!paste?.rows.length) return;
+    const n = graph.all.get(paste.id);
+    let id = paste.id;
+    if (n) {
+      const rows = lines(n);
+      const { at, replace } = paste;
+      edit((c) =>
+        patch(setLines(c, n, [...rows.slice(0, at), ...paste.rows, ...rows.slice(at + (replace ? 1 : 0))]), n.id, {
+          folded: false,
+        })
+      );
+    } else {
+      const root = graph.cards.length === 1 ? graph.cards[0] : undefined;
+      const result = insert(
+        state,
+        'passage',
+        root ? below(root, graph) : center(),
+        root?.id,
+        undefined,
+        paste.rows
+      );
+      edit(() => result.chart);
+      id = result.id;
+    }
+    setPaste(undefined);
+    focus(id, paste.rows[0].id);
+  }
+  function undo(redo = false) {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    commitTransaction();
+    if (redo) history.redo();
+    else history.undo();
+    select(empty);
+  }
+  function discard() {
+    if (s.edge) edit((c) => reconcileIds({ ...c, edges: c.edges.filter((e) => e.id !== s.edge) }));
+    else if (s.ids.length) edit((c) => remove(c, s.ids));
+    select(empty);
+  }
+  function pasteCards() {
+    const data = clipboard.current;
+    if (!data) return;
+    const cards = data.chart.nodes.filter((n) => data.ids.includes(n.id));
+    if (!cards.length) return;
+    const dest = lastPointer.current ?? center();
+    const offset = { x: dest.x - cards[0].position.x + 32, y: dest.y - cards[0].position.y + 32 };
+    const result = duplicate(state, data.chart, data.ids, offset);
+    edit(() => result.chart);
+    select({ ids: result.ids });
+    lastPointer.current = { x: dest.x + 34, y: dest.y + 34 };
+  }
+  useEffect(() => {
+    const editing = (e: Event) =>
+      e.target instanceof HTMLElement &&
+      !!e.target.closest('textarea,input,select,[contenteditable=true],dialog,.modalBackdrop');
+    const key = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229 || document.querySelector('dialog[open],.modalBackdrop')) return;
+      const cmd = e.ctrlKey || e.metaKey;
+      const k = e.key.toLowerCase();
+      if (cmd && k === 's') {
+        e.preventDefault();
+        void files.save(e.shiftKey ? 'as' : 'save');
+        return;
+      }
+      if (editing(e) && cmd && (k === 'c' || k === 'x')) clipboard.current = null;
+      if (editing(e) && !(cmd && k === 'z' && !history.hasPendingChanges)) return;
+      if (cmd && k === 'z') {
+        e.preventDefault();
+        undo(e.shiftKey);
+      } else if (cmd && (k === 'c' || k === 'x') && s.ids.length) {
+        e.preventDefault();
+        clipboard.current = { chart: state, ids: s.ids };
+        if (k === 'x') discard();
+      } else if (cmd && k === 'v' && clipboard.current) {
+        e.preventDefault();
+        pasteCards();
+      } else if (k === 'delete' || k === 'backspace') {
+        e.preventDefault();
+        discard();
+      } else if (k === 'escape') {
+        select(empty);
+        showMenu(false);
+        showProblems(false);
+      }
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      if (editing(e)) return;
+      const text = e.clipboardData?.getData('text/plain');
+      if (text) {
+        e.preventDefault();
+        openPaste(text);
+      }
+    };
+    window.addEventListener('keydown', key);
+    window.addEventListener('paste', onPaste);
+    return () => {
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('paste', onPaste);
+    };
+  });
+  const tools: Actions = {
+    graph,
+    selection: s,
+    select,
+    edit,
+    type,
+    begin: startTransaction,
+    finish: commitTransaction,
+    focus,
+    add,
+    paste: (v) => {
+      setImportText('');
+      setPaste(v);
+    },
+    locate,
+  };
+  const nodes: CardModel[] = graph.cards.map((n) => ({
+    id: n.id,
+    type: 'story',
+    position: topLeft(n),
+    data: { node: n },
+    measured: { width: width(n), height: height(n, graph) },
+    dragHandle: '.card-grab',
+    selected: s.ids.includes(n.id),
+    deletable: n.tag !== 'root',
+  }));
+  const edges = graph.edges.map((e) => {
+    const selected = e.id === s.edge;
+    const color = selected ? '#6353cc' : e.color || '#929bb7';
+    return {
+      id: e.id,
+      type: 'story',
+      source: graph.parent(e.sourceNodeId),
+      sourceHandle: e.sourceNodeId,
+      target: e.targetNodeId,
+      targetHandle: 'enter',
+      selected,
+      markerEnd: { type: MarkerType.ArrowClosed, color },
+      style: {
+        stroke: color,
+        strokeWidth: selected ? 2.6 : 1.8,
+        strokeDasharray: graph.all.get(e.sourceNodeId)?.tag === 'jump' ? '6 4' : '',
+      },
+    };
+  });
+  function onNodesChange(changes: NodeChange<CardModel>[]) {
+    const movements = new Map<string, Position>();
+    const picking = changes.filter((c) => c.type === 'select');
+    if (picking.length)
+      select((old) => {
+        const ids = new Set(old.ids);
+        for (const c of picking)
+          if (c.type === 'select') {
+            if (c.selected) ids.add(c.id);
+            else ids.delete(c.id);
+          }
+        return { ids: [...ids] };
+      });
+    for (const c of changes) if (c.type === 'position' && c.position) movements.set(c.id, c.position);
+    if (movements.size) {
+      const current = stateRef.current;
+      const changed = {
+        ...current,
+        nodes: current.nodes.map((n) => {
+          const p = movements.get(n.id);
+          return p ? { ...n, position: { x: p.x + width(n) / 2, y: p.y + n.size.height / 2 } } : n;
+        }),
+      };
+      if (drag.current) setState(changed);
+      else setStateWithHistory(changed);
+    }
+  }
+  function onEdgesChange(changes: EdgeChange[]) {
+    for (const c of changes) if (c.type === 'select' && c.selected) select({ ids: [], edge: c.id });
+  }
+  const image = async (format: 'svg' | 'png') => {
+    showMenu(false);
+    try {
+      await exportPicture(state, format);
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+  const issueCounts = issues.reduce<Record<string, number>>(
+    (a, x) => ({ ...a, [x.level]: (a[x.level] ?? 0) + 1 }),
+    {}
+  );
+  const name = files.path?.split(/[\\/]/).pop() || state.plot.title;
+  return (
+    <Tools.Provider value={tools}>
+      <datalist id="actors">
+        {actors.map((actor) => (
+          <option key={actor} value={actor} />
+        ))}
+      </datalist>
+      {files.modal}
+      {error && (
+        <SourceDialog title="图片导出失败" close={() => setError('')}>
+          <p>{error}</p>
+        </SourceDialog>
+      )}
+      {paste && (
+        <SourceDialog title="批量粘贴预览" close={() => setPaste(undefined)}>
+          {!paste.rows.length || importText ? (
+            <textarea
+              autoFocus
+              className="import-text"
+              placeholder="每行一句，可使用 角色：台词、【演出】、【旁白】"
+              value={importText}
+              onChange={(e) => {
+                setImportText(e.target.value);
+                setPaste({ ...paste, rows: parseScript(e.target.value) });
+              }}
+            />
+          ) : null}
+          <p>
+            将{paste.id ? '插入当前对白段' : '新建对白段'} · {paste.rows.length} 行
+          </p>
+          <section>
+            {paste.rows.map((r) => (
+              <div key={r.id} className="paste-line">
+                <b>{r.actor || (r.kind === 'dialogue' ? '旁白' : kinds[r.kind])}</b>
+                <span>{r.text}</span>
+              </div>
+            ))}
+          </section>
+          <footer>
+            <button onClick={() => setPaste(undefined)}>取消</button>
+            <button className="primary" disabled={!paste.rows.length} onClick={applyPaste}>
+              插入 {paste.rows.length} 行
+            </button>
+          </footer>
+        </SourceDialog>
+      )}
+      <header className="top">
+        <strong className="brand">
+          <span>
+            <SquarePen />
+          </span>
+          Plot Editor
+        </strong>
+        <button onClick={files.newFile}>
+          <FilePlus2 />
+          新建
+        </button>
+        <button onClick={() => files.open()}>
+          <FolderOpen />
+          打开
+        </button>
+        <button onClick={() => files.open(undefined, true)}>
+          <ArrowUpFromLine />
+          导入副本
+        </button>
+        <i />
+        <button title="撤回（Ctrl+Z）" disabled={!history.canUndo} onClick={() => undo()}>
+          <Undo2 />
+        </button>
+        <button title="重做（Ctrl+Shift+Z）" disabled={!history.canRedo} onClick={() => undo(true)}>
+          <Redo2 />
+        </button>
+        <span className="pathPill" title={files.path ?? undefined}>
+          {files.dirty ? '● ' : ''}
+          {name}
+        </span>
+        <button onClick={() => files.save()}>
+          <Save />
+          保存
+        </button>
+        <button onClick={() => files.save('as')}>另存为</button>
+        <button className="primary" onClick={() => files.save('export')}>
+          <ArrowDownToLine />
+          导出可编辑流程图
+        </button>
+        <button title="图片与恢复" onClick={() => showMenu(!menu)}>
+          <ChevronDown />
+        </button>
+        {menu && (
+          <>
+            <div className="dismiss" onClick={() => showMenu(false)} />
+            <div className="more">
+              <small>图片仅供审阅，无法重新编辑</small>
+              <button onClick={() => image('png')}>
+                <ImageDown />
+                导出 PNG
+              </button>
+              <button onClick={() => image('svg')}>
+                <ImageDown />
+                导出 SVG
+              </button>
+              <button
+                onClick={() => {
+                  showMenu(false);
+                  files.showRecovery();
+                }}
+              >
+                <History />
+                恢复草稿 · {files.draftCount}
+              </button>
+            </div>
+          </>
+        )}
+      </header>
+      <main className="workspace">
+        <aside className="library">
+          <div className="tabs">
+            <button className={!project ? 'chosen' : ''} onClick={() => showProject(false)}>
+              <ListTree />
+              大纲
+            </button>
+            <button className={project ? 'chosen' : ''} onClick={() => showProject(true)}>
+              <FolderTree />
+              文件
+            </button>
+          </div>
+          <div hidden={!project} className="explorer-wrap">
+            <FileExplorer
+              projectPath={files.project}
+              onNewProject={() => files.folder(true)}
+              onOpenProject={() => files.folder()}
+              onLoadFile={(file) => files.open(file)}
+              revision={files.revision}
+              currentPath={files.path}
+              onFilePathChanged={files.renamed}
+            />
+          </div>
+          {!project && (
+            <div className="outline">
+              <h4>
+                剧情节点 <small>{graph.cards.length}</small>
+              </h4>
+              {graph.cards.map((n) => {
+                const Icon = icons[kindOf(n)];
+                return (
+                  <button key={n.id} className={s.ids.includes(n.id) ? 'chosen' : ''} onClick={() => locate(n.id)}>
+                    <Icon className={kindOf(n)} />
+                    <span>{label(n)}</span>
+                    {n.rows && <small>{n.rows.length}</small>}
+                  </button>
+                );
+              })}
+              <button className="outline-add" onClick={() => addFromSelection('passage')}>
+                <Plus />
+                添加对白段
+              </button>
+            </div>
+          )}
+          <button className="recovery" onClick={files.showRecovery}>
+            <History />
+            恢复草稿 <small>{files.draftCount}</small>
+          </button>
+        </aside>
+        <div className="board">
+          <div className="tools">
+            <button className="fabAddNode" title="添加对白段" onClick={() => addFromSelection('passage')}>
+              <MessageSquarePlus />
+              对白段
+            </button>
+            <button onClick={() => addFromSelection('choiceFlag')}>
+              <GitFork />
+              选择
+            </button>
+            <button onClick={() => addFromSelection('jump')}>
+              <Waypoints />
+              跳转
+            </button>
+            <button onClick={() => addFromSelection('end')}>
+              <StopCircle />
+              结束
+            </button>
+            <i />
+            <button onClick={() => openPaste()}>
+              <ClipboardPaste />
+              批量粘贴
+            </button>
+            <span />
+            <button title="整理画布" onClick={organize}>
+              <GalleryVerticalEnd />
+              整理
+            </button>
+            <button title="适应画布" onClick={fit}>
+              <Scan />
+            </button>
+          </div>
+          <div
+            ref={area}
+            className="drawing"
+            onMouseMove={(e) => {
+              lastPointer.current = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+            }}
+          >
+            <ReactFlow<CardModel>
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
+              defaultViewport={{ x: view.current?.x ?? 0, y: view.current?.y ?? 0, zoom: view.current?.scale ?? 1 }}
+              onMoveEnd={(_, v) => viewport({ x: v.x, y: v.y, scale: v.zoom })}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onPaneClick={() => select(empty)}
+              onNodeDragStart={() => {
+                drag.current = true;
+                startTransaction();
+              }}
+              onNodeDragStop={() => {
+                drag.current = false;
+                commitTransaction();
+              }}
+              onEdgeClick={(_, e) => select({ ids: [], edge: e.id })}
+              onConnect={(con) => edit((c) => link(c, con.sourceHandle ?? con.source, con.target))}
+              onConnectEnd={(ev, c) => {
+                if (c.isValid || c.toNode || !c.fromNode || c.fromHandle?.type !== 'source' || !('clientX' in ev))
+                  return;
+                const pos = rf.screenToFlowPosition({ x: ev.clientX, y: ev.clientY });
+                add('passage', c.fromHandle.id ?? c.fromNode.id, undefined, { x: pos.x, y: pos.y + 50 });
+              }}
+              minZoom={0.12}
+              maxZoom={2}
+              deleteKeyCode={null}
+              selectionMode={SelectionMode.Partial}
+              multiSelectionKeyCode={['Control', 'Meta']}
+              selectionKeyCode="Shift"
+              panActivationKeyCode="Space"
+              onNodeClick={(ev, n) => {
+                if (!ev.ctrlKey && !ev.metaKey && !ev.shiftKey && !(ev.target as HTMLElement).closest('.nodrag'))
+                  select({ ids: [n.id] });
+              }}
+            >
+              <Background gap={20} size={1.25} color="#ced2e1" />
+              <Controls showInteractive={false} position="bottom-left" />
+            </ReactFlow>
+          </div>
+          {layoutHint && (
+            <div className="layout-hint">
+              旧图卡片间距较小
+              <button onClick={organize}>整理画布</button>
+              <button title="保留原布局" onClick={() => hint(false)}>
+                <X />
+              </button>
+            </div>
+          )}
+          {problems && <Problems issues={issues} close={() => showProblems(false)} />}
+        </div>
+        <aside className="inspector">
+          <header>
+            <LayoutList />
+            属性
+          </header>
+          <Inspector />
+        </aside>
+      </main>
+      <footer className="status">
+        <span>
+          <CheckCheck />
+          {files.dirty ? '未保存' : files.path ? '已保存' : '新建草稿'}
+        </span>
+        <span className="notice">{files.notice}</span>
+        <span>{words} 字</span>
+        <span>{talks.length} 句对白</span>
+        <span>{optionCount} 个选项</span>
+        <span>{stageCount} 处演出</span>
+        <button className={issueCounts['错误'] ? 'danger' : ''} onClick={() => showProblems(!problems)}>
+          <AlertCircle />
+          检查 · {issues.length}
+          {['错误', '草稿', '提醒'].filter((k) => issueCounts[k]).map((k) => '　' + issueCounts[k] + k)}
+          {problems && <X />}
+        </button>
+      </footer>
+    </Tools.Provider>
+  );
+}
 export default App;

@@ -36,7 +36,6 @@
     "@types/react": "^18.2.43",
     "@types/react-dom": "^18.2.17",
     "@vitejs/plugin-react": "^4.2.1",
-    "@xyflow/react": "^12.12.1",
     "concurrently": "^8.2.2",
     "cross-env": "^7.0.3",
     "electron": "^28.0.0",
@@ -76,8 +75,10 @@
     }
   },
   "dependencies": {
+    "@xyflow/react": "^12.12.1",
     "archiver": "^7.0.1",
     "archiver-utils": "^5.0.2",
+    "lucide-react": "^0.468.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "zod": "^3.25.76"

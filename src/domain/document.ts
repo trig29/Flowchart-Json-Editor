@@ -22,8 +22,12 @@ const header = z.object({
 }).strict();
 
 const logicNode = z.object({
-  id, tag: z.enum(['root', 'dialogue', 'option', 'choiceFlag', 'comment', 'stage']),
+  id, tag: z.enum(['root', 'dialogue', 'option', 'choiceFlag', 'comment', 'stage', 'passage', 'jump', 'end']),
   text: z.string(), actor: z.string().optional(), metadata: meta,
+  rows: z.array(z.object({
+    id, kind: z.enum(['dialogue','stage','dev','comment']), text: z.string(),
+    actor: z.string().optional(), stageId: z.string().regex(/^S\d+$/).optional(), metadata: meta,
+  }).strict()).min(1).optional(),
   optionOrder: z.array(id).optional(), choiceId: count.optional(),
   stageId: z.string().regex(/^S\d+$/).optional(), explicitEnd: z.boolean().optional(),
 }).strict();
@@ -32,7 +36,7 @@ const link = z.object({
 }).strict();
 const graphicalNode = z.object({
   id, position: point, size: z.object({ width: number.positive(), height: number.positive() }),
-  backgroundColor: z.string(),
+  backgroundColor: z.string(), folded: z.boolean().optional(),
   connectionPoints: z.array(z.object({
     id, type: z.enum(['input', 'output']), position: point,
   }).strict()),
@@ -102,8 +106,11 @@ export function reconcileIds(chart: Flowchart, inferLegacyOrder = false): Flowch
         plot.nextChoice[group] = Math.max(plot.nextChoice[group] ?? 1, num + 1);
       }
     }
+    const rows = n.rows?.map(row => ({
+      ...row, stageId: row.kind === 'stage' ? row.stageId ?? 'S' + String(plot.nextStage++).padStart(3, '0') : undefined,
+    }));
     return {
-      ...n, optionOrder: ordered.length ? ordered : undefined,
+      ...n, rows, optionOrder: ordered.length ? ordered : undefined,
       stageId: n.tag === 'stage' ? n.stageId ?? 'S' + String(plot.nextStage++).padStart(3, '0') : undefined,
     };
   });
@@ -147,6 +154,12 @@ export function readV2(raw: unknown): Flowchart {
     return { ...edge, ...styles.get(edge.id) };
   });
   const stages = new Set<number>();
+  const rowIds = new Set<string>();
+  function checkStage(key: string, stageId?: string) {
+    const num = Number(stageId?.slice(1));
+    if (!num || stages.has(num) || num >= plot.nextStage) throw Error('演出编号无效 · ' + key);
+    stages.add(num);
+  }
   const nodes = graph.nodes.map<Node>(n => {
     const box = boxes.get(n.id);
     if (!box) throw Error('缺少节点布局 · ' + n.id);
@@ -164,10 +177,13 @@ export function readV2(raw: unknown): Flowchart {
         numbers.add(value);
       }
     }
-    if (n.tag === 'stage') {
-      const num = Number(n.stageId?.slice(1));
-      if (!num || stages.has(num) || num >= plot.nextStage) throw Error('演出编号无效 · ' + n.id);
-      stages.add(num);
+    if ((n.tag === 'passage') !== !!n.rows) throw Error('对白段内容无效 · ' + n.id);
+    if (n.tag === 'stage') checkStage(n.id, n.stageId);
+    for (const row of n.rows ?? []) {
+      if (rowIds.has(row.id) || (logic.has(row.id) && logic.get(row.id)?.tag !== 'passage'))
+        throw Error('对白行 ID 重复 · ' + row.id);
+      rowIds.add(row.id);
+      if (row.kind === 'stage') checkStage(row.id, row.stageId);
     }
     return { ...n, ...box, childCount: n.tag === 'choiceFlag' ? children.get(n.id)?.size ?? 0 : undefined };
   });
@@ -176,13 +192,13 @@ export function readV2(raw: unknown): Flowchart {
 
 export function serializePlot(chart: Flowchart): string {
   const { groups, ...plot } = chart.plot;
-  const nodes = chart.nodes.map(({ position, size, connectionPoints, backgroundColor, childCount, ...n }) => n);
+  const nodes = chart.nodes.map(({ position, size, connectionPoints, backgroundColor, folded, childCount, ...n }) => n);
   const edges = chart.edges.map(({ color, ...e }) => e);
   return JSON.stringify({
     ...plot, graph: { id: plot.event.entry, nodes, edges, metadata: chart.metadata },
     layout: {
-      nodes: chart.nodes.map(({ id, position, size, connectionPoints, backgroundColor }) =>
-        ({ id, position, size, connectionPoints, backgroundColor })),
+      nodes: chart.nodes.map(({ id, position, size, connectionPoints, backgroundColor, folded }) =>
+        ({ id, position, size, connectionPoints, backgroundColor, folded })),
       edges: chart.edges.map(({ id, color }) => ({ id, color })),
       viewState: chart.viewState ?? defaultView, groups,
     },

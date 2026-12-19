@@ -18,6 +18,7 @@ export interface UseUndoRedoResult<T> {
   canRedo: boolean;
   switchDocument: (state: T, previous: string | null, next: string | null, raw?: string, previousRaw?: string) => void;
   isTransactionActive: () => boolean;
+  hasPendingChanges: boolean;
 }
 
 export function useUndoRedo<T>(initialState: T, options: UseUndoRedoOptions = {}): UseUndoRedoResult<T> {
@@ -162,7 +163,8 @@ export function useUndoRedo<T>(initialState: T, options: UseUndoRedoOptions = {}
     cancelTransaction,
     undo,
     redo,
-    canUndo: undoDepth > 0,
+    hasPendingChanges: transactionStartRef.current !== null && transactionStartRef.current !== state,
+    canUndo: undoDepth > 0 || (transactionStartRef.current !== null && transactionStartRef.current !== state),
     canRedo: redoDepth > 0,
     switchDocument,
     isTransactionActive

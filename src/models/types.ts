@@ -27,7 +27,17 @@ export interface ConnectionPoint {
  * Node tag (type) for story authoring.
  * Color in UI represents the tag.
  */
-export type NodeTag = 'root' | 'dialogue' | 'option' | 'choiceFlag' | 'comment' | 'stage';
+export type NodeTag = 'root' | 'dialogue' | 'option' | 'choiceFlag' | 'comment' | 'stage' | 'passage' | 'jump' | 'end';
+
+export type RowKind = 'dialogue' | 'stage' | 'dev' | 'comment';
+export interface Row {
+  id: string;
+  kind: RowKind;
+  text: string;
+  actor?: string;
+  stageId?: string;
+  metadata?: Record<string, unknown>;
+}
 
 /**
  * Node in the flowchart
@@ -54,6 +64,8 @@ export interface Node {
    */
   childCount?: number;
   stageId?: string;
+  rows?: Row[];
+  folded?: boolean;
   optionOrder?: string[];
   choiceId?: number;
   explicitEnd?: boolean;

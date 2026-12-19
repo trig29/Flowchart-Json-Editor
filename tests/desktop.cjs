@@ -48,14 +48,27 @@ app.once('browser-window-created', (_,window)=>{
       assert.equal(fs.readFileSync(copy,'utf8'),data);
       await run('document.querySelector(".fabAddNode").click()');
       await until('document.querySelector(".pathPill").innerText.startsWith("●")');
+      await until('document.activeElement.matches("textarea")');
+      await run('document.execCommand("insertText",false,"停留在输入框中自动保存")');
       await until('!document.querySelector(".pathPill").innerText.startsWith("●")');
+      assert.ok(fs.readFileSync(saved,'utf8').includes('停留在输入框中自动保存'));
       assert.equal(fs.readFileSync(saved+'.bak','utf8'),data);
       assert.equal(fs.readFileSync(copy,'utf8'),data);
       source = saved+'.bak';
       await click('打开');
       await until('document.body.innerText.includes("原件受保护")');
-      assert.equal(await run('document.querySelectorAll("[data-node]").length'),JSON.parse(data).graph.nodes.length);
-      console.log('Desktop IPC, migrated copy, atomic autosave and .bak recovery passed');
+      assert.equal(await run('document.querySelectorAll("[data-node]").length'),JSON.parse(data).graph.nodes.filter(n=>n.tag!=='option').length);
+      for (const ext of ['svg','png']) {
+        target=path.join(dir,'审阅图.'+ext);
+        await run('document.querySelector("[title=图片与恢复]").click()');
+        await click('导出 '+ext.toUpperCase());
+        for(let i=0;i<80 && (!fs.existsSync(target)||!fs.statSync(target).size);i++)
+          await new Promise(done=>setTimeout(done,50));
+        const image=fs.readFileSync(target);
+        if(ext==='svg') assert.match(image.toString(),/^<svg[\s\S]*<\/svg>$/);
+        else assert.equal(image.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+      }
+      console.log('Desktop IPC, migrated copy, atomic autosave, .bak recovery and PNG/SVG writes passed');
       clearTimeout(timeout);
       app.exit(0);
     } catch(err) { console.error(err); app.exit(1); }

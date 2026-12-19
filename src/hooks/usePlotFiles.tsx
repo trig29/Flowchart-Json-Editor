@@ -22,8 +22,7 @@ function drafts() {
   }).sort((a,b) => b.time - a.time);
 }
 
-export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: MutableRefObject<ViewState | null>,
-  onSwitch: (chart: Flowchart) => void) {
+export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: MutableRefObject<ViewState | null>) {
   const { state, stateRef, switchDocument } = history;
   const [path, setPath] = useState<string | null>(null);
   const [project, setProject] = useState<string | null>(null);
@@ -41,6 +40,19 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
   const draftKey = useRef(prefix + crypto.randomUUID());
   const busy = useRef(false);
   const blocked = useRef(false);
+  const composing = useRef(false);
+  useEffect(() => {
+    const start = () => { composing.current = true; };
+    const end = () => { composing.current = false; };
+    document.addEventListener('compositionstart', start);
+    document.addEventListener('compositionend', end);
+    document.addEventListener('focusout', end);
+    return () => {
+      document.removeEventListener('compositionstart', start);
+      document.removeEventListener('compositionend', end);
+      document.removeEventListener('focusout', end);
+    };
+  }, []);
   const [viewport, setViewport] = useState(state.viewState ?? defaultView);
   const snapshot = () => serializePlot({ ...stateRef.current, viewState: view.current ?? defaultView });
   const current = useMemo(() => serializePlot({ ...state, viewState: viewport }), [state, viewport]);
@@ -95,7 +107,9 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
       catch { setNotice('恢复空间不足，请手动另存'); }
     }, 250);
     const auto = setInterval(() => {
-      if (!path || busy.current || blocked.current || document.querySelector('dialog[open]') || history.isTransactionActive()) return;
+      // Text transactions last until blur. Save idle text without committing undo history.
+      const dragging = history.isTransactionActive() && !document.activeElement?.matches('input, textarea');
+      if (!path || busy.current || blocked.current || document.querySelector('dialog[open]') || composing.current || dragging) return;
       void run(async () => {
         try { await overwrite(snapshot()); }
         catch (err) { blocked.current = true; throw err; }
@@ -124,7 +138,6 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
     setViewport(pos);
     switchDocument(chart, path, file, raw, rawDisk.current);
     resetCanvas(n => n + 1);
-    onSwitch(chart);
     setPath(file);
     rawDisk.current = raw;
     protectedPath.current = original;
@@ -164,7 +177,7 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
       setNotice('已保存');
       return;
     }
-    if (mode === 'export' && chart.nodes.some(n => n.tag === 'comment') &&
+    if (mode === 'export' && chart.nodes.some(n => n.tag === 'comment' || n.rows?.some(row => row.kind === 'comment')) &&
       !confirm('可编辑文件包含创作备注。继续导出？')) return;
     const target = await chooseTarget(chart, data, mode === 'export' || !!path);
     if (!target) return;

@@ -1,3 +1,4 @@
+import { writing } from './writing';
 import { chromium, type Page } from 'playwright-core';
 import { createServer } from 'vite';
 import { readFile } from 'node:fs/promises';
@@ -69,10 +70,9 @@ async function editor(page: Page, url: string) {
   assert.equal(await read('old.json'),fixture);
   await choose('第一次.plot.json','副本.plot.json');
   await page.locator('.fabAddNode').click();
-  const node = page.locator('[data-node="node-1"]');
-  await node.dblclick();
+  const node = page.locator(".story-card.passage").last();
   const input = node.locator('textarea');
-  await input.fill('');
+  await input.focus();
   const session = await page.context().newCDPSession(page);
   await session.send('Input.imeSetComposition', { text: '中文', selectionStart: 2, selectionEnd: 2 });
   await input.dispatchEvent('keydown',{key:'Enter',isComposing:true});
@@ -109,7 +109,7 @@ async function editor(page: Page, url: string) {
   await page.reload();
   await page.getByText(/恢复草稿/).click();
   await button('恢复为副本').first().click();
-  await page.getByText("新节点",{exact:true}).waitFor();
+  await page.locator(".story-card.passage").waitFor();
   assert.equal(await page.locator("[data-node]").count(),2);
   console.log('Migration, copy/import, Chinese composition, Ctrl+S, undo isolation, autosave, recovery and future protection OK');
 }
@@ -130,8 +130,10 @@ async function main() {
         await lab(page,url,true);
         await lab(page,url,false);
         await editor(page,url);
+        await writing(page);
         assert.deepEqual(errors,[]);
       } catch(err) {
+        await page.screenshot({path:'.cache/failure.png'});
         console.error(errors.slice(0,4), (await page.locator('body').innerText()).slice(0,400));
         throw err;
       }

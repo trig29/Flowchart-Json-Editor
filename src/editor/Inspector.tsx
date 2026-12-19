@@ -1,0 +1,349 @@
+import { useContext } from 'react';
+import { ArrowDownRight, ChevronRight, CornerLeftUp, GitMerge, Plus, Scissors, Trash2, X } from 'lucide-react';
+import type { Node, RowKind } from '../models/types';
+import { Tools } from './Card';
+import {
+  caption,
+  kindOf,
+  kinds,
+  label,
+  lines,
+  link,
+  merge,
+  mergeTarget,
+  patch,
+  remove,
+  setLines,
+  split,
+  type Issue,
+  type CardKind,
+} from './graph';
+import { splitPosition } from './layout';
+
+function Exit({ node, owner }: { node: Node; owner: Node }) {
+  const { graph, edit, locate, add } = useContext(Tools);
+  const { edges, cards } = graph;
+  const current = edges.filter((e) => e.sourceNodeId === node.id);
+  return (
+    <div className="exit-config">
+      <label>
+        {node.tag === 'option' ? node.text || '空选项' : '后续节点'}
+        <select
+          aria-label={'后续 · ' + (node.text || caption(node))}
+          value={node.explicitEnd ? '$end' : (current[0]?.targetNodeId ?? '')}
+          onChange={(e) => {
+            const id = e.target.value;
+            edit((c) => link(c, node.id, id === '$end' ? undefined : id, id === '$end'));
+          }}
+        >
+          <option value="">未连接</option>
+          {node.tag === 'option' && <option value="$end">在此结束</option>}
+          {cards
+            .filter((t) => (t.id !== owner.id || node.tag === 'option') && t.tag !== 'root' && t.tag !== 'option')
+            .map((t, i) => (
+              <option key={t.id} value={t.id}>
+                {i + 1} · {label(t)}
+              </option>
+            ))}
+        </select>
+      </label>
+      {current.map((edge) => (
+        <button key={edge.id} onClick={() => locate(edge.targetNodeId)}>
+          <ArrowDownRight />
+          定位 · {label(graph.all.get(edge.targetNodeId)!)}
+        </button>
+      ))}
+      {!current.length && !node.explicitEnd && (
+        <div className="branch-buttons">
+          {(['passage', 'choiceFlag', 'jump', 'end'] as CardKind[]).map((kind, i) => (
+            <button key={kind} onClick={() => add(kind, node.id)}>
+              <Plus />
+              {['对白', '选择', '跳转', '结束'][i]}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Inspector() {
+  const { graph: g, selection: s, select, edit, type, begin, finish, focus, locate, add } = useContext(Tools);
+  const n = g.all.get(s.ids[0]);
+  const edge = g.edges.find((e) => e.id === s.edge);
+  const props = { onFocus: begin, onBlur: finish };
+  const plot = g.chart.plot;
+  const removeSelection = () => {
+    edit((c) => remove(c, s.ids));
+    select({ ids: [] });
+  };
+  if (edge)
+    return (
+      <section className="fields">
+        <h3>连线</h3>
+        <button onClick={() => locate(g.parent(edge.sourceNodeId))}>
+          来源 · {label(g.all.get(edge.sourceNodeId)!)}
+        </button>
+        <button onClick={() => locate(edge.targetNodeId)}>目标 · {label(g.all.get(edge.targetNodeId)!)}</button>
+        <button onClick={() => add('passage', undefined, edge.id)}>
+          <Plus />
+          在中间插入对白段
+        </button>
+        <label>
+          连线颜色
+          <input
+            type="color"
+            value={edge.color || '#939bb6'}
+            onChange={(e) =>
+              edit((c) => ({
+                ...c,
+                edges: c.edges.map((t) => (t.id === edge.id ? { ...t, color: e.target.value } : t)),
+              }))
+            }
+          />
+        </label>
+        <button
+          className="danger"
+          onClick={() => {
+            edit((c) => ({ ...c, edges: c.edges.filter((t) => t.id !== edge.id) }));
+            select({ ids: [] });
+          }}
+        >
+          <Trash2 />
+          断开连线
+        </button>
+      </section>
+    );
+  if (s.ids.length > 1)
+    return (
+      <section className="fields">
+        <h3>已选择 {s.ids.length} 个节点</h3>
+        <p>Ctrl+C 复制，Ctrl+V 粘贴。所选范围内的连线会一起复制。</p>
+        <button onClick={removeSelection} className="danger">
+          <Trash2 />
+          删除选中节点
+        </button>
+      </section>
+    );
+  if (!n)
+    return (
+      <section className="fields">
+        <h3>流程图信息</h3>
+        <label>
+          剧本名称
+          <input
+            {...props}
+            value={plot.title}
+            onChange={(e) => type((c) => ({ ...c, plot: { ...plot, title: e.target.value } }))}
+          />
+        </label>
+        <label>
+          地图 ID
+          <input
+            {...props}
+            placeholder="可稍后填写，如 roof"
+            value={plot.event.map}
+            onChange={(e) =>
+              type((c) => ({ ...c, plot: { ...plot, event: { ...plot.event, map: e.target.value } } }))
+            }
+          />
+        </label>
+        <label>
+          事件 ID
+          <input
+            {...props}
+            placeholder="可稍后填写，如 roof_talk_5"
+            value={plot.event.name}
+            onChange={(e) =>
+              type((c) => ({ ...c, plot: { ...plot, event: { ...plot.event, name: e.target.value } } }))
+            }
+          />
+        </label>
+        <hr />
+        <h4>写作快捷键</h4>
+        {[
+          ['下一句', 'Enter'],
+          ['句内换行', 'Shift + Enter'],
+          ['插入标记', '/'],
+          ['多选', 'Shift + 拖动'],
+          ['保存', 'Ctrl + S'],
+        ].map(([name, key]) => (
+          <div className="shortcut" key={name}>
+            {name}
+            <kbd>{key}</kbd>
+          </div>
+        ))}
+      </section>
+    );
+  const rows = lines(n),
+    row = rows.find((t) => t.id === s.row);
+  const options = g.options(n);
+  const from = g.edges.filter((e) => e.targetNodeId === n.id);
+  const target = mergeTarget(g.chart, n);
+  const i = rows.findIndex((r) => r.id === s.row);
+  return (
+    <section className="fields">
+      <h3>
+        {caption(n)}
+        <button title="查看流程图信息" onClick={() => select({ ids: [] })}>
+          <X />
+        </button>
+      </h3>
+      {(n.tag === 'passage' || n.tag === 'choiceFlag' || n.tag === 'jump') && (
+        <label>
+          节点名称
+          <input
+            {...props}
+            value={n.text}
+            placeholder="可选"
+            onChange={(e) => type((c) => patch(c, n.id, { text: e.target.value }))}
+          />
+        </label>
+      )}
+      {row && (
+        <>
+          <h4>
+            第 {i + 1} 行　{row.stageId}
+          </h4>
+          <label>
+            类型
+            <select
+              value={row.kind}
+              onChange={(e) => {
+                const kind = e.target.value as RowKind;
+                edit((c) =>
+                  setLines(
+                    c,
+                    n,
+                    rows.map((r) =>
+                      r.id === row.id ? { ...r, kind, actor: kind === 'dialogue' ? r.actor : undefined } : r
+                    )
+                  )
+                );
+              }}
+            >
+              {Object.entries(kinds).map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {row.kind === 'dialogue' && (
+            <label>
+              说话人
+              <input
+                {...props}
+                list="actors"
+                placeholder="留空为旁白"
+                value={row.actor ?? ''}
+                onChange={(e) =>
+                  type((c) =>
+                    setLines(
+                      c,
+                      n,
+                      rows.map((r) => (r.id === row.id ? { ...r, actor: e.target.value } : r))
+                    )
+                  )
+                }
+              />
+            </label>
+          )}
+          {row.kind === 'stage' && <p>演出描述会保留在源文件中，供后续生成脚本 TODO。</p>}
+          {row.kind === 'comment' && <p>创作备注随源文件交付，不写入游戏脚本。</p>}
+          {i > 0 && (
+            <button
+              onClick={() => {
+                const result = split(g.chart, n, i, splitPosition(n, g, i));
+                edit(() => result.chart);
+                focus(result.id, row.id);
+              }}
+            >
+              <Scissors />
+              从此行拆分
+            </button>
+          )}
+          <button
+            onClick={() => {
+              edit((c) =>
+                setLines(
+                  c,
+                  n,
+                  rows.filter((r) => r.id !== row.id)
+                )
+              );
+              select({ ids: [n.id] });
+            }}
+          >
+            <Trash2 />
+            删除此行
+          </button>
+        </>
+      )}
+      {target && (
+        <button onClick={() => edit((c) => merge(c, n))}>
+          <GitMerge />
+          合并下一段
+        </button>
+      )}
+      <hr />
+      {options.length > 0
+        ? options.map((o) => <Exit key={o.id} node={o} owner={n} />)
+        : n.tag !== 'end' && n.tag !== 'choiceFlag' && <Exit node={n} owner={n} />}
+      {!!from.length && (
+        <>
+          <h4>跳入来源 · {from.length}</h4>
+          {from.map((e) => (
+            <button key={e.id} onClick={() => locate(g.parent(e.sourceNodeId), e.sourceNodeId)}>
+              <CornerLeftUp />
+              {label(g.all.get(e.sourceNodeId)!)}
+            </button>
+          ))}
+        </>
+      )}
+      {kindOf(n) !== 'root' && (
+        <>
+          <hr />
+          <button className="danger" onClick={removeSelection}>
+            <Trash2 />
+            删除节点
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
+
+export function Problems({ issues, close }: { issues: Issue[]; close: () => void }) {
+  const { graph, locate, select } = useContext(Tools);
+  return (
+    <section className="problems">
+      <header>
+        <h3>检查结果 · {issues.length}</h3>
+        <button title="关闭问题" onClick={close}>
+          <X />
+        </button>
+      </header>
+      <p>源文件随时可保存。草稿表示待补全，错误会阻止游戏导出，提醒供审阅。</p>
+      {!issues.length && <p>未发现基础结构问题。</p>}
+      {issues.map((issue, i) => (
+        <button
+          className="issue"
+          key={i}
+          onClick={() => {
+            close();
+            locate(issue.id, issue.row);
+            if (issue.message.includes('ID')) select({ ids: [] });
+          }}
+        >
+          <em data-level={issue.level}>{issue.level}</em>
+          <span>
+            {issue.message}
+            <small>{label(graph.all.get(issue.id)!)}</small>
+          </span>
+          <ChevronRight />
+        </button>
+      ))}
+    </section>
+  );
+}
