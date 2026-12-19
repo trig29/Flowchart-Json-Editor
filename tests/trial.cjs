@@ -5,10 +5,10 @@ const path = require('node:path');
 const os = require('node:os');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'Plot M4 '));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'Plot M5 '));
 const exe = process.argv[2] ? path.resolve(process.argv[2]) : path.join(dir, 'PlotEditor', 'PlotEditor.exe');
 if (!process.argv[2]) {
-  execFileSync('tar', ['-xf', 'release/m4/PlotEditor-M4-win-x64.zip', '-C', dir]);
+  execFileSync('tar', ['-xf', 'release/m5/PlotEditor-M5-win-x64.zip', '-C', dir]);
   assert.ok(fs.existsSync(path.join(dir, 'PlotEditor', '天台改稿.plot.json')));
 }
 const shared = path.join(dir, '天台第五次交谈.plot.json');
@@ -208,8 +208,37 @@ async function developer(p) {
     },
     topicSource
   );
+  const example = process.argv[2]
+    ? path.resolve('tests/fixtures/走廊回声.plot.json')
+    : path.join(dir, 'PlotEditor', '走廊回声.plot.json');
+  const manuscript = path.join(dir, '修订走廊.plot.json');
+  fs.copyFileSync(example, manuscript);
+  await run(
+    '剧本编辑',
+    async (p) => {
+      await button(p.locator('.top'), '打开').click();
+      await p.getByText('修订走廊.plot.json', { exact: true }).waitFor();
+      await button(p.locator('.tools'), '剧本').click();
+      await p.locator('.manuscript textarea.body').first().fill('楼道里还有谁？');
+      await button(p.locator('.top'), '保存').click();
+      await p.getByTitle('更多导出与恢复').click();
+      await button(p, '导出游戏文件').click();
+      await button(p, '保存游戏文件').click();
+      await p.locator('.success').waitFor();
+      const folder = path.join(dir, 'hall_echo');
+      const data = JSON.parse(fs.readFileSync(path.join(folder, 'roof.json'), 'utf8'));
+      assert.equal(data.hall_echo[0][0].line, '楼道里还有谁？');
+      assert.equal(data.hall_echo[0][0].cue, 'sound');
+      assert.match(
+        fs.readFileSync(path.join(folder, 'hall_echo.gd'), 'utf8'),
+        /continue_dialogue\(false, DialogueModule.PlaybackMode.AUTOMATIC\)/
+      );
+      assert.match(fs.readFileSync(manuscript, 'utf8'), /楼道里还有谁/);
+    },
+    manuscript
+  );
   console.log(
-    'Packaged app: multi-key export, three clean profiles, one source, revision, preview, both paths, source links, JSON/GD and ZIP OK'
+    'Packaged app: script editing, timed dialogue, multi-key export, four clean profiles, one source, revision, preview, both paths, source links, JSON/GD and ZIP OK'
   );
   fs.rmSync(dir, { recursive: true, force: true });
 })().catch((e) => {

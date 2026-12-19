@@ -1,3 +1,5 @@
+import { handoff } from '../domain/manuscript';
+import { EntryLink } from './Manuscript';
 import { useContext, useState } from 'react';
 import { Archive, ArrowUpRight, CheckCircle2, Download, FileCode2, FileJson, Play } from 'lucide-react';
 import { SourceDialog } from '../components/SourceDialog';
@@ -22,6 +24,7 @@ export function Delivery({ review, close, play }: { review: Review; close: () =>
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState('');
   const [failure, setFailure] = useState('');
+  const notes = handoff(graph.chart);
   const output = files?.[tab];
   const { event, map } = result.program ?? {};
   const privateNotes = graph.cards.some((n) => lines(n).some((r) => r.kind === 'comment'));
@@ -64,6 +67,16 @@ export function Delivery({ review, close, play }: { review: Review; close: () =>
       }}
     >
       <div className="delivery">
+        {notes.length > 0 && (
+          <details className="handoff">
+            <summary>演出、开发备注与待绑定资料 · {notes.length}</summary>
+            <div className="entry-list">
+              {notes.map((note, i) => (
+                <EntryLink key={i} entry={note} go={() => jump(note)} />
+              ))}
+            </div>
+          </details>
+        )}
         {result.issues.length > 0 && (
           <div className="export-issues">
             {result.issues.map((issue, i) => (

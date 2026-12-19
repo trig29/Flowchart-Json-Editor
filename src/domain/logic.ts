@@ -8,6 +8,7 @@ export const variable = z
     id,
     name: z.string(),
     initial: scalar,
+    itemId: z.string().optional(),
     binding: z.enum(['item', 'task', 'completed', 'progress']).optional(),
     gameId: z.string().optional(),
     map: z.string().optional(),

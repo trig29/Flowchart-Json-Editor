@@ -3,6 +3,17 @@ import { ArrowLeft, ArrowRight, Play, RotateCcw, X } from 'lucide-react';
 import type { Program } from '../compiler';
 import { advance, LIMIT, type Frame, type Values } from './player';
 
+// The game estimates reading time from visible characters and punctuation.
+export function readingTime(text: string) {
+  return (
+    1 +
+    Array.from(text.replace(/\[\/?[a-z][^\]]*\]/gi, '')).reduce(
+      (total, c) => total + (c === '…' ? 5 : '，、：,:'.includes(c) ? 7 : '。！？~.!?'.includes(c) ? 10 : 1),
+      0
+    ) *
+      0.05
+  );
+}
 export type Replay = { program: Program; frames: Frame[]; overrides?: Values };
 export function start(program: Program): Replay {
   return { program, frames: [advance(program)] };
@@ -19,14 +30,20 @@ export function Rehearsal({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [skip, setSkip] = useState(false);
+  const [brief, setBrief] = useState(false);
+  const [paused, pause] = useState(false);
   const { program, frames } = session;
   const frame = frames[frames.length - 1];
   const { step } = frame;
   const [mock, setMock] = useState<Values>(() => new Map(program.variables.map((v) => [v.id, v.initial])));
   function restart() {
+    pause(false);
     set({ program, frames: [advance(program, undefined, undefined, skip, mock)], overrides: mock });
   }
-  const back = (i: number) => set({ ...session, frames: frames.slice(0, i + 1) });
+  const back = (i: number) => {
+    pause(true);
+    set({ ...session, frames: frames.slice(0, i + 1) });
+  };
   const limited = frames.length >= LIMIT;
   const canNext = !!step && !('branches' in step) && !limited;
   useEffect(() => {
@@ -38,6 +55,24 @@ export function Rehearsal({
     if (!limited) set({ ...session, frames: [...frames, advance(program, frame, value, ignore)] });
   };
   const part = program.sections[frame.section];
+  const delay =
+    step?.kind === 'stage' && brief
+      ? 1.5
+      : step?.kind === 'dialogue'
+        ? (step.duration ?? (step.automatic ? readingTime(step.text) : undefined))
+        : undefined;
+  useEffect(() => {
+    if (delay === undefined || paused || !canNext) return;
+    const timer = setTimeout(() => next(), Math.min(delay * 1000, 2147483647));
+    return () => clearTimeout(timer);
+  }, [frame, paused, delay, skip, canNext]);
+  const faces = ['', ''];
+  for (const f of frames)
+    if (f.step?.kind === 'dialogue') {
+      [f.step.left, f.step.right].forEach((side, i) => {
+        if (side) faces[i] = 'clear' in side ? '' : side.actor + ' ' + side.face;
+      });
+    }
   return (
     <dialog
       className="rehearsal"
@@ -88,6 +123,22 @@ export function Rehearsal({
             <p>{step.text}</p>
           </>
         )}
+        {faces.some(Boolean) && (
+          <div className="face-hints">
+            <span>左 · {faces[0] || '空'}</span>
+            <span>右 · {faces[1] || '空'}</span>
+          </div>
+        )}
+        {step?.kind === 'dialogue' && step.cue && (
+          <aside className="cue-note">
+            cue · {step.cue}　{step.cueNote}
+          </aside>
+        )}
+        {delay !== undefined && (
+          <button onClick={() => pause(!paused)}>
+            {paused ? '恢复自动播放' : '暂停自动播放'} · {Number(delay.toFixed(2))} 秒
+          </button>
+        )}
       </section>
       <label>
         <input
@@ -100,6 +151,21 @@ export function Rehearsal({
         />{' '}
         跳过演出
       </label>
+      {!skip && (
+        <label>
+          演出提示
+          <select
+            value={brief ? 'brief' : 'wait'}
+            onChange={(e) => {
+              setBrief(e.target.value === 'brief');
+              pause(false);
+            }}
+          >
+            <option value="wait">等待确认</option>
+            <option value="brief">短暂显示 1.5 秒</option>
+          </select>
+        </label>
+      )}
       {program.variables.length > 0 && (
         <details className="sim">
           <summary>变量与模拟背包</summary>

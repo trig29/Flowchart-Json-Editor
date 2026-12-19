@@ -1,3 +1,10 @@
+import { MiniMap } from '@xyflow/react';
+import { BookOpen, Search, Map as MapIcon, Users, GitCompare } from 'lucide-react';
+import { followRoute, routeTo, type Route } from './domain/manuscript';
+import { Lookup, Manuscript } from './editor/Manuscript';
+import { CatalogPanel } from './editor/CatalogPanel';
+import { GroupList, groups, changeGroup } from './editor/Groups';
+import './editor/studio.css';
 import { Settings } from './editor/Logic';
 import { pageId, pages, pageChart } from './domain/logic';
 import { SlidersHorizontal, PackageOpen, Split } from 'lucide-react';
@@ -119,6 +126,11 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
   );
   const issues = useMemo(() => inspect(state, graph), [state, graph]);
   const [s, select] = useState<Selection>(empty);
+  const [panel, show] = useState<'search' | 'diff' | 'catalog'>();
+  const [script, writeScript] = useState<Route>();
+  const lastScript = useRef<Route>();
+  const [minimap, showMap] = useState(false);
+  const paper = useRef<HTMLDivElement>(null);
   const [problems, showProblems] = useState(false);
   const [project, showProject] = useState(false);
   const [layoutHint, hint] = useState(
@@ -129,7 +141,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
   const [menu, showMenu] = useState(false);
   const [error, setError] = useState('');
   const rf = useReactFlow<CardModel>();
-  const area = useRef<HTMLDivElement>(null);
+  const area = useRef<HTMLDivElement | null>(null);
   const drag = useRef(false);
   const lastPointer = useRef<Position>();
   const allRows = state.nodes.flatMap((n) => lines(n));
@@ -182,7 +194,19 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
       ? page
       : state.plot.event.entry;
   const cards = graph.cards.filter((n) => pageId(state, n) === current);
+  const collapsed = new Map<string, { id: string; name: string; first: string; count: number }>();
+  if (!playing)
+    for (const g of groups(state))
+      if (g.collapsed) {
+        const ids = g.members.filter((id) => cards.some((n) => n.id === id));
+        for (const id of ids) collapsed.set(id, { first: ids[0], id: g.id, name: g.name, count: ids.length });
+      }
   function go(id: string) {
+    if (script)
+      writeScript({
+        start: state.nodes.find((n) => n.tag === 'root' && pageId(state, n) === id)!.id,
+        choices: new Map(),
+      });
     switchPage(id);
     select(empty);
     showProblems(false);
@@ -242,18 +266,58 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
     const n = graph.all.get(id);
     if (!n) return;
     switchPage(pageId(state, n));
-    if (row && n.folded) edit((c) => patch(c, id, { folded: false }));
+    if (script) {
+      if (!followRoute(graph, script).path.some((p) => p.node.id === id)) writeScript(routeTo(graph, id));
+      focus(id, row);
+      return;
+    }
+    const group = collapsed.get(id);
+    if (group || (row && n.folded))
+      edit((c) => {
+        const expanded = group ? changeGroup(c, group.id, { collapsed: false }) : c;
+        return row && n.folded ? patch(expanded, id, { folded: false }) : expanded;
+      });
     select({ ids: [id], row });
     const size = area.current!.clientHeight;
     void rf.setCenter(n.position.x, topLeft(n).y + Math.min(height(n, graph), size - 100) / 2, { zoom: 1 });
     if (row) focus(id, row);
   };
+  function switchMode() {
+    const id = s.ids[0],
+      row = s.row;
+    if (script) {
+      lastScript.current = script;
+      writeScript(undefined);
+      if (id) {
+        const n = graph.all.get(id);
+        if (n) switchPage(pageId(state, n));
+        const group = collapsed.get(id);
+        if (group || n?.folded)
+          edit((c) => patch(group ? changeGroup(c, group.id, { collapsed: false }) : c, id, { folded: false }));
+        if (n) void rf.setCenter(n.position.x, n.position.y, { zoom: 1 });
+      }
+    } else {
+      const last = lastScript.current;
+      const next = last && followRoute(graph, last).path.some((p) => p.node.id === id) ? last : routeTo(graph, id);
+      if (id && row && graph.owners.has(row)) next.choices.set(id, row);
+      writeScript(next);
+    }
+    if (id) focus(id, row);
+  }
   function focus(id: string, key?: string) {
     select({ ids: [id], row: key });
     let tries = 0;
     const seek = () => {
       const box = area.current;
       if (!box) return;
+      if (paper.current && !playing) {
+        const page = paper.current;
+        const node = page.querySelector<HTMLElement>('[data-node="' + CSS.escape(id) + '"]');
+        const line = key ? node?.querySelector<HTMLElement>('[data-row="' + CSS.escape(key) + '"]') : node;
+        (line ?? node)?.scrollIntoView({ block: 'center' });
+        line?.querySelector('textarea')?.focus({ preventScroll: true });
+        return;
+      }
       const card = box.querySelector<HTMLElement>('[data-node="' + CSS.escape(id) + '"]');
       const el = key
         ? card?.querySelector<HTMLTextAreaElement>('[data-row="' + CSS.escape(key) + '"] textarea')
@@ -358,6 +422,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
       id = result.id;
     }
     setPaste(undefined);
+    if (script && !n) writeScript(routeTo(indexGraph(stateRef.current), id));
     focus(id, paste.rows[0].id);
   }
   function undo(redo = false) {
@@ -392,6 +457,11 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
       if (e.isComposing || e.keyCode === 229 || document.querySelector('dialog[open],.modalBackdrop')) return;
       const cmd = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
+      if (cmd && k === 'f') {
+        e.preventDefault();
+        show('search');
+        return;
+      }
       if (cmd && k === 's') {
         e.preventDefault();
         void files.save(e.shiftKey ? 'as' : 'save');
@@ -452,28 +522,44 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
     },
     locate,
   };
-  const nodes: CardModel[] = cards.map((n) => ({
-    id: n.id,
-    type: 'story',
-    position: topLeft(n),
-    data: { node: n },
-    measured: { width: width(n), height: height(n, graph) },
-    dragHandle: '.card-grab',
-    className: playing && visited.has(n.id) ? 'visited' : '',
-    selected: playing ? cursorId === n.id : s.ids.includes(n.id),
-    deletable: n.tag !== 'root',
-  }));
+  const nodes: CardModel[] = cards
+    .filter((n) => !collapsed.has(n.id) || collapsed.get(n.id)?.first === n.id)
+    .map((n) => ({
+      id: n.id,
+      type: 'story',
+      position: topLeft(n),
+      data: {
+        node: n,
+        bundle: collapsed.has(n.id)
+          ? {
+              title: collapsed.get(n.id)!.name + ' · ' + collapsed.get(n.id)!.count + ' 节点',
+              expand: () => edit((c) => changeGroup(c, collapsed.get(n.id)!.id, { collapsed: false })),
+            }
+          : undefined,
+      },
+      draggable: !collapsed.has(n.id),
+      selectable: !collapsed.has(n.id),
+      measured: { width: width(n), height: height(n, graph) },
+      dragHandle: '.card-grab',
+      className: playing && visited.has(n.id) ? 'visited' : '',
+      selected: playing ? cursorId === n.id : s.ids.includes(n.id),
+      deletable: n.tag !== 'root',
+    }));
   const edges = graph.edges
     .filter((e) => pageId(state, graph.all.get(e.sourceNodeId)!) === current)
     .map((e) => {
+      const a = collapsed.get(graph.parent(e.sourceNodeId)),
+        b = collapsed.get(e.targetNodeId);
       const selected = playing ? pairs.has(JSON.stringify([e.sourceNodeId, e.targetNodeId])) : e.id === s.edge;
       const color = selected ? '#6353cc' : e.color || '#929bb7';
       return {
         id: e.id,
-        type: 'story',
-        source: graph.parent(e.sourceNodeId),
-        sourceHandle: e.sourceNodeId,
-        target: e.targetNodeId,
+        type: a || b ? 'default' : 'story',
+        hidden: !!a && a.id === b?.id,
+        selectable: !a && !b,
+        source: a?.first ?? graph.parent(e.sourceNodeId),
+        sourceHandle: a?.first ?? e.sourceNodeId,
+        target: b?.first ?? e.targetNodeId,
         targetHandle: 'enter',
         selected,
         markerEnd: { type: MarkerType.ArrowClosed, color },
@@ -535,6 +621,11 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
         ))}
       </datalist>
       {files.modal}
+      {panel === 'catalog' ? (
+        <CatalogPanel close={() => show(undefined)} project={files.project} />
+      ) : (
+        panel && <Lookup diff={panel === 'diff'} close={() => show(undefined)} />
+      )}
       {settings && <Settings close={() => configure(false)} go={go} />}
       {review && (
         <Delivery
@@ -662,6 +753,24 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
           </>
         )}
       </header>
+      {(files.tabs.length > 1 || (files.tabs.length > 0 && !files.path)) && (
+        <nav className="file-tabs">
+          {files.tabs.map((path) => (
+            <div key={path} className={path === files.path ? 'current' : ''}>
+              <button aria-label={'切换文件 · ' + path} title={path} onClick={() => files.open(path)}>
+                {path
+                  .split(/[\\/]/)
+                  .pop()!
+                  .replace(/\.plot\.json$/i, '')}
+              </button>
+              <button title="关闭标签" onClick={() => files.closeTab(path)}>
+                <X />
+              </button>
+            </div>
+          ))}
+          {!files.path && <div className="current">当前草稿</div>}
+        </nav>
+      )}
       <main className="workspace">
         <aside className="library">
           <div className="tabs">
@@ -687,6 +796,25 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
           </div>
           {!project && (
             <div className="outline">
+              <div className="studio-links">
+                <button onClick={() => show('search')} title="全文搜索 Ctrl+F">
+                  <Search />
+                  全文搜索
+                </button>
+                <button onClick={() => show('catalog')}>
+                  <Users />
+                  资料
+                </button>
+                <button onClick={() => show('diff')}>
+                  <GitCompare />
+                  版本对比
+                </button>
+                <button onClick={() => showMap(!minimap)} aria-pressed={minimap}>
+                  <MapIcon />
+                  小地图
+                </button>
+              </div>
+              <GroupList page={current} />
               <div className="graph-switch">
                 <button onClick={() => configure(true)}>
                   <SlidersHorizontal />
@@ -711,7 +839,13 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
                   <button
                     key={n.id}
                     className={tools.selection.ids.includes(n.id) ? 'chosen' : ''}
-                    onClick={() => locate(n.id)}
+                    onClick={(e) => {
+                      if (e.ctrlKey || e.metaKey)
+                        select({
+                          ids: s.ids.includes(n.id) ? s.ids.filter((id) => id !== n.id) : [...s.ids, n.id],
+                        });
+                      else locate(n.id);
+                    }}
                   >
                     <Icon className={kindOf(n)} />
                     <span>{label(n)}</span>
@@ -732,35 +866,43 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
         </aside>
         <div className="board">
           <div className="tools">
-            <button className="fabAddNode" title="添加对白段" onClick={() => addFromSelection('passage')}>
-              <MessageSquarePlus />
-              对白段
+            <button className="mode-switch" onClick={switchMode}>
+              <BookOpen />
+              {script ? '流程图' : '剧本'}
             </button>
-            <button onClick={() => addFromSelection('choiceFlag')}>
-              <GitFork />
-              选择
-            </button>
-            <button onClick={() => addFromSelection('condition')}>
-              <Split />
-              判断
-            </button>
-            <button onClick={() => addFromSelection('action')}>
-              <SlidersHorizontal />
-              状态
-            </button>
-            <button onClick={() => addFromSelection('present')}>
-              <PackageOpen />
-              出示物品
-            </button>
-            <button onClick={() => addFromSelection('jump')}>
-              <Waypoints />
-              跳转
-            </button>
-            <button onClick={() => addFromSelection('end')}>
-              <StopCircle />
-              结束
-            </button>
-            <i />
+            {!script && (
+              <>
+                <button className="fabAddNode" title="添加对白段" onClick={() => addFromSelection('passage')}>
+                  <MessageSquarePlus />
+                  对白段
+                </button>
+                <button onClick={() => addFromSelection('choiceFlag')}>
+                  <GitFork />
+                  选择
+                </button>
+                <button onClick={() => addFromSelection('condition')}>
+                  <Split />
+                  判断
+                </button>
+                <button onClick={() => addFromSelection('action')}>
+                  <SlidersHorizontal />
+                  状态
+                </button>
+                <button onClick={() => addFromSelection('present')}>
+                  <PackageOpen />
+                  出示物品
+                </button>
+                <button onClick={() => addFromSelection('jump')}>
+                  <Waypoints />
+                  跳转
+                </button>
+                <button onClick={() => addFromSelection('end')}>
+                  <StopCircle />
+                  结束
+                </button>
+                <i />
+              </>
+            )}{' '}
             <button onClick={() => openPaste()}>
               <ClipboardPaste />
               批量粘贴
@@ -770,16 +912,32 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
               <Play />
               预演
             </button>
-            <button title="整理画布" onClick={organize}>
-              <GalleryVerticalEnd />
-              整理
-            </button>
-            <button title="适应画布" onClick={fit}>
-              <Scan />
-            </button>
+            {!script && (
+              <>
+                <button title="整理画布" onClick={organize}>
+                  <GalleryVerticalEnd />
+                  整理
+                </button>
+                <button title="适应画布" onClick={fit}>
+                  <Scan />
+                </button>
+              </>
+            )}
           </div>
+          {script && (
+            <div hidden={playing} className="paper" ref={paper}>
+              <Manuscript route={script} change={writeScript} />
+            </div>
+          )}
           <div
-            ref={area}
+            aria-hidden={!!script && !playing}
+            ref={(el) => {
+              area.current = el;
+              if (el) el.inert = !!script && !playing;
+            }}
+            style={
+              script && !playing ? { opacity: 0, position: 'absolute', inset: 0, pointerEvents: 'none' } : undefined
+            }
             className="drawing"
             onMouseMove={(e) => {
               lastPointer.current = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
@@ -819,10 +977,17 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
               selectionKeyCode="Shift"
               panActivationKeyCode="Space"
               onNodeClick={(ev, n) => {
-                if (!ev.ctrlKey && !ev.metaKey && !ev.shiftKey && !(ev.target as HTMLElement).closest('.nodrag'))
+                if (
+                  !collapsed.has(n.id) &&
+                  !ev.ctrlKey &&
+                  !ev.metaKey &&
+                  !ev.shiftKey &&
+                  !(ev.target as HTMLElement).closest('.nodrag')
+                )
                   select({ ids: [n.id] });
               }}
             >
+              {minimap && <MiniMap pannable zoomable nodeColor={(n) => (n.selected ? '#6252d8' : '#a4abd0')} />}
               <Background gap={20} size={1.25} color="#ced2e1" />
               <Controls showInteractive={false} position="bottom-left" />
             </ReactFlow>

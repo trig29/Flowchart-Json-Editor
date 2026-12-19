@@ -11,7 +11,7 @@
     "build:react": "vite build",
     "build:electron": "tsc -p tsconfig.electron.json",
     "clean:release": "rimraf release/win-unpacked",
-    "trial": "npm run build && electron-builder --win --dir --x64 -c.directories.output=release/m4 -c.productName=PlotEditor -c.extraMetadata.version=2.0.0-m4 -c.electronDist=node_modules/electron/dist && node scripts/trial.cjs",
+    "trial": "npm run build && electron-builder --win --dir --x64 -c.directories.output=release/m5 -c.productName=PlotEditor -c.extraMetadata.version=2.0.0-m5 -c.electronDist=node_modules/electron/dist && node scripts/trial.cjs",
     "test:trial": "node tests/trial.cjs",
     "pack": "npm run build && electron-builder --dir",
     "dist": "npm run build && npm run clean:release && electron-builder",

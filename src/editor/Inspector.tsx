@@ -1,3 +1,5 @@
+import { GroupActions } from './Groups';
+import { DirectionFields } from './DirectionFields';
 import { LogicFields } from './Logic';
 import { pageId, pages } from '../domain/logic';
 import { jumpGraph } from './graph';
@@ -185,6 +187,7 @@ export function Inspector() {
     return (
       <section className="fields">
         <h3>已选择 {s.ids.length} 个节点</h3>
+        <GroupActions />
         <p>Ctrl+C 复制，Ctrl+V 粘贴。所选范围内的连线会一起复制。</p>
         <button onClick={removeSelection} className="danger">
           <Trash2 />
@@ -267,6 +270,18 @@ export function Inspector() {
           />
         </label>
       )}
+      {rows.length > 0 && (
+        <label>
+          整段播放
+          <select
+            value={n.automatic ? 'auto' : 'normal'}
+            onChange={(e) => edit((c) => patch(c, n.id, { automatic: e.target.value === 'auto' || undefined }))}
+          >
+            <option value="normal">普通阅读</option>
+            <option value="auto">自动演出</option>
+          </select>
+        </label>
+      )}
       {n.tag !== 'end' && (
         <button onClick={() => preview(n.id)}>
           <Play />
@@ -324,6 +339,7 @@ export function Inspector() {
               />
             </label>
           )}
+          {row.kind === 'dialogue' && <DirectionFields node={n} row={row} />}
           {row.kind === 'stage' && <p>演出描述会保留在源文件中，供后续生成脚本 TODO。</p>}
           {row.kind === 'comment' && <p>创作备注随源文件交付，不写入游戏脚本。</p>}
           {i > 0 && (

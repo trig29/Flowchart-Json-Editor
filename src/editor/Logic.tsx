@@ -136,8 +136,26 @@ export function Settings({ close, go }: { close: () => void; go: (id: string) =>
                   onChange={(e) => change(v.id, { map: e.target.value })}
                 />
               )}
+              {v.binding === 'item' && c.plot.resources.items.length > 0 && (
+                <select
+                  aria-label="绑定物品资料"
+                  value={v.itemId ?? ''}
+                  onChange={(e) => {
+                    const item = c.plot.resources.items.find((i) => i.id === e.target.value);
+                    change(v.id, { itemId: item?.id, gameId: item?.gameId });
+                  }}
+                >
+                  <option value="">手填物品 ID</option>
+                  {c.plot.resources.items.map((i) => (
+                    <option key={i.id} value={i.id}>
+                      {i.name}
+                    </option>
+                  ))}
+                </select>
+              )}
               {v.binding && (
                 <input
+                  disabled={!!v.itemId}
                   placeholder="游戏 ID"
                   value={v.gameId ?? ''}
                   onChange={(e) => change(v.id, { gameId: e.target.value })}

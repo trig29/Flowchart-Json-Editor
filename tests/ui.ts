@@ -50,6 +50,7 @@ async function editor(page: Page, url: string) {
     const files = { 'old.json':legacy,'future.json':'{"format":"plot-editor","schemaVersion":5}' };
     const io = { files, open:'old.json', save:'第一次.plot.json' };
     Object.assign(window, { io, electronAPI:{
+      loadFileFromPath:async(path)=>({success:true,path,data:files[path]}),
       loadFile:async()=>({success:true,path:io.open,data:files[io.open]}),
       saveFile:async(data)=>{files[io.save]=data;return {success:true,path:io.save};},
       saveFileToPath:async(path,data)=>{files[path]=data;return {success:true,path};},
@@ -115,6 +116,7 @@ async function editor(page: Page, url: string) {
   console.log('Migration, copy/import, Chinese composition, Ctrl+S, undo isolation, autosave, recovery and future protection OK');
 }
 
+import {studioUI} from './studio-ui';
 async function main() {
   const server = await createServer({server:{host:'127.0.0.1',port:0},logLevel:'error'});
   await server.listen();
@@ -133,6 +135,7 @@ async function main() {
         await editor(page,url);
         await writing(page);
         await logicUI(page);
+        await studioUI(page);
         assert.deepEqual(errors,[]);
       } catch(err) {
         await page.screenshot({path:'.cache/failure.png'});

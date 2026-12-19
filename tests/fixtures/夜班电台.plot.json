@@ -1,0 +1,1312 @@
+{
+  "format": "plot-editor",
+  "schemaVersion": 2,
+  "documentId": "93708308-0e10-460b-929f-886eec9fac39",
+  "title": "夜班电台",
+  "event": {
+    "map": "roof",
+    "name": "night_radio",
+    "entry": "main"
+  },
+  "resources": {
+    "actors": [
+      {
+        "id": "he",
+        "name": "何云销",
+        "gameId": "he"
+      },
+      {
+        "id": "zhang",
+        "name": "章桐",
+        "gameId": "zhang"
+      }
+    ],
+    "items": [
+      {
+        "id": "book",
+        "name": "书",
+        "gameId": "a_book"
+      }
+    ],
+    "flags": []
+  },
+  "variables": [],
+  "nextChoice": {
+    "group:answer": 3,
+    "group:q": 1
+  },
+  "nextStage": 13,
+  "graph": {
+    "id": "main",
+    "nodes": [
+      {
+        "id": "root",
+        "tag": "root",
+        "text": "对话开始"
+      },
+      {
+        "id": "q",
+        "tag": "passage",
+        "text": "午夜报时",
+        "rows": [
+          {
+            "id": "opening-0",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 1 句　听，电台里有人在报时。"
+          },
+          {
+            "id": "opening-1",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 2 句　这座城哪还有人听电台？"
+          },
+          {
+            "id": "opening-2",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 3 句　可我们这会儿就在听。"
+          },
+          {
+            "id": "opening-3",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 4 句　调频旋钮坏了，只能收到这个频道。"
+          },
+          {
+            "id": "opening-4",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 5 句　我以前在值班室见过一台一样的。"
+          },
+          {
+            "id": "opening-5",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 6 句　它也有一道这样的划痕吗？"
+          },
+          {
+            "id": "opening-6",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 7 句　让我看看背面的编号。"
+          },
+          {
+            "id": "opening-7",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 8 句　别碰天线，又要没声音了。"
+          },
+          {
+            "id": "opening-8",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 9 句　窗外好像下雨了。"
+          },
+          {
+            "id": "opening-9",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 10 句　你听，主持人说到我们这条街了。"
+          },
+          {
+            "id": "opening-10",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 11 句　听，电台里有人在报时。"
+          },
+          {
+            "id": "opening-11",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 12 句　这座城哪还有人听电台？"
+          },
+          {
+            "id": "opening-12",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 13 句　可我们这会儿就在听。"
+          },
+          {
+            "id": "opening-13",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 14 句　调频旋钮坏了，只能收到这个频道。"
+          },
+          {
+            "id": "opening-14",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 15 句　我以前在值班室见过一台一样的。"
+          },
+          {
+            "id": "opening-15",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 16 句　它也有一道这样的划痕吗？"
+          },
+          {
+            "id": "opening-16",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 17 句　让我看看背面的编号。"
+          },
+          {
+            "id": "opening-17",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 18 句　别碰天线，又要没声音了。"
+          },
+          {
+            "id": "opening-18",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 19 句　窗外好像下雨了。"
+          },
+          {
+            "id": "opening-19",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 20 句　你听，主持人说到我们这条街了。"
+          },
+          {
+            "id": "opening-20",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 21 句　听，电台里有人在报时。"
+          },
+          {
+            "id": "opening-21",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 22 句　这座城哪还有人听电台？"
+          },
+          {
+            "id": "opening-22",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 23 句　可我们这会儿就在听。"
+          },
+          {
+            "id": "opening-23",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 24 句　调频旋钮坏了，只能收到这个频道。"
+          },
+          {
+            "id": "opening-24",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 25 句　我以前在值班室见过一台一样的。"
+          },
+          {
+            "id": "opening-25",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 26 句　它也有一道这样的划痕吗？"
+          },
+          {
+            "id": "opening-26",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 27 句　让我看看背面的编号。"
+          },
+          {
+            "id": "opening-27",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 28 句　别碰天线，又要没声音了。"
+          },
+          {
+            "id": "opening-28",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 29 句　窗外好像下雨了。"
+          },
+          {
+            "id": "opening-29",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 30 句　你听，主持人说到我们这条街了。"
+          },
+          {
+            "id": "opening-30",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 31 句　听，电台里有人在报时。"
+          },
+          {
+            "id": "opening-31",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 32 句　这座城哪还有人听电台？"
+          },
+          {
+            "id": "opening-32",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 33 句　可我们这会儿就在听。"
+          },
+          {
+            "id": "opening-33",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 34 句　调频旋钮坏了，只能收到这个频道。"
+          },
+          {
+            "id": "opening-34",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 35 句　我以前在值班室见过一台一样的。"
+          },
+          {
+            "id": "opening-35",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 36 句　它也有一道这样的划痕吗？"
+          },
+          {
+            "id": "opening-36",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 37 句　让我看看背面的编号。"
+          },
+          {
+            "id": "opening-37",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 38 句　别碰天线，又要没声音了。"
+          },
+          {
+            "id": "opening-38",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 39 句　窗外好像下雨了。"
+          },
+          {
+            "id": "opening-39",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 40 句　你听，主持人说到我们这条街了。"
+          },
+          {
+            "id": "opening-40",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 41 句　听，电台里有人在报时。"
+          },
+          {
+            "id": "opening-41",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 42 句　这座城哪还有人听电台？"
+          },
+          {
+            "id": "opening-42",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 43 句　可我们这会儿就在听。"
+          },
+          {
+            "id": "opening-43",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 44 句　调频旋钮坏了，只能收到这个频道。"
+          },
+          {
+            "id": "opening-44",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 45 句　我以前在值班室见过一台一样的。"
+          },
+          {
+            "id": "opening-45",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 46 句　它也有一道这样的划痕吗？"
+          },
+          {
+            "id": "opening-46",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 47 句　让我看看背面的编号。"
+          },
+          {
+            "id": "opening-47",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 48 句　别碰天线，又要没声音了。"
+          },
+          {
+            "id": "opening-48",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 49 句　窗外好像下雨了。"
+          },
+          {
+            "id": "opening-49",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 50 句　你听，主持人说到我们这条街了。"
+          },
+          {
+            "id": "opening-50",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 51 句　听，电台里有人在报时。"
+          },
+          {
+            "id": "opening-51",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 52 句　这座城哪还有人听电台？"
+          },
+          {
+            "id": "opening-52",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 53 句　可我们这会儿就在听。"
+          },
+          {
+            "id": "opening-53",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 54 句　调频旋钮坏了，只能收到这个频道。"
+          },
+          {
+            "id": "opening-54",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 55 句　我以前在值班室见过一台一样的。"
+          },
+          {
+            "id": "opening-55",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 56 句　它也有一道这样的划痕吗？"
+          },
+          {
+            "id": "opening-56",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 57 句　让我看看背面的编号。"
+          },
+          {
+            "id": "opening-57",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 58 句　别碰天线，又要没声音了。"
+          },
+          {
+            "id": "opening-58",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 59 句　窗外好像下雨了。"
+          },
+          {
+            "id": "opening-59",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 60 句　你听，主持人说到我们这条街了。"
+          },
+          {
+            "id": "opening-60",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 61 句　听，电台里有人在报时。"
+          },
+          {
+            "id": "opening-61",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 62 句　这座城哪还有人听电台？"
+          },
+          {
+            "id": "opening-62",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 63 句　可我们这会儿就在听。"
+          },
+          {
+            "id": "opening-63",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 64 句　调频旋钮坏了，只能收到这个频道。"
+          },
+          {
+            "id": "opening-64",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 65 句　我以前在值班室见过一台一样的。"
+          },
+          {
+            "id": "opening-65",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 66 句　它也有一道这样的划痕吗？"
+          },
+          {
+            "id": "opening-66",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 67 句　让我看看背面的编号。"
+          },
+          {
+            "id": "opening-67",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 68 句　别碰天线，又要没声音了。"
+          },
+          {
+            "id": "opening-68",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 69 句　窗外好像下雨了。"
+          },
+          {
+            "id": "opening-69",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 70 句　你听，主持人说到我们这条街了。"
+          },
+          {
+            "id": "opening-70",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 71 句　听，电台里有人在报时。"
+          },
+          {
+            "id": "opening-71",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 72 句　这座城哪还有人听电台？"
+          },
+          {
+            "id": "opening-72",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "第 73 句　可我们这会儿就在听。"
+          },
+          {
+            "id": "opening-73",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "第 74 句　调频旋钮坏了，只能收到这个频道。"
+          }
+        ]
+      },
+      {
+        "id": "answer",
+        "tag": "choiceFlag",
+        "text": "接下来听什么",
+        "optionOrder": [
+          "a",
+          "b"
+        ]
+      },
+      {
+        "id": "a",
+        "tag": "option",
+        "text": "调回旧频道",
+        "choiceId": 1
+      },
+      {
+        "id": "b",
+        "tag": "option",
+        "text": "听完这首歌",
+        "choiceId": 2
+      },
+      {
+        "id": "left",
+        "tag": "passage",
+        "text": "调回旧频道",
+        "rows": [
+          {
+            "id": "left-0",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "调回旧频道 · 1　可我们这会儿就在听。"
+          },
+          {
+            "id": "left-1",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "调回旧频道 · 2　调频旋钮坏了，只能收到这个频道。"
+          },
+          {
+            "id": "left-2",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "调回旧频道 · 3　我以前在值班室见过一台一样的。"
+          },
+          {
+            "id": "left-3",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "调回旧频道 · 4　它也有一道这样的划痕吗？"
+          },
+          {
+            "id": "left-4",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "调回旧频道 · 5　让我看看背面的编号。"
+          },
+          {
+            "id": "left-5",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "调回旧频道 · 6　别碰天线，又要没声音了。"
+          },
+          {
+            "id": "left-6",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "调回旧频道 · 7　窗外好像下雨了。"
+          },
+          {
+            "id": "left-7",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "调回旧频道 · 8　你听，主持人说到我们这条街了。"
+          },
+          {
+            "id": "left-8",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "调回旧频道 · 9　听，电台里有人在报时。"
+          },
+          {
+            "id": "left-9",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "调回旧频道 · 10　这座城哪还有人听电台？"
+          },
+          {
+            "id": "left-10",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "调回旧频道 · 11　可我们这会儿就在听。"
+          },
+          {
+            "id": "left-11",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "调回旧频道 · 12　调频旋钮坏了，只能收到这个频道。"
+          },
+          {
+            "id": "left-12",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "调回旧频道 · 13　我以前在值班室见过一台一样的。"
+          },
+          {
+            "id": "left-13",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "调回旧频道 · 14　它也有一道这样的划痕吗？"
+          },
+          {
+            "id": "left-14",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "调回旧频道 · 15　让我看看背面的编号。"
+          },
+          {
+            "id": "left-15",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "调回旧频道 · 16　别碰天线，又要没声音了。"
+          },
+          {
+            "id": "left-16",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "调回旧频道 · 17　窗外好像下雨了。"
+          },
+          {
+            "id": "left-17",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "调回旧频道 · 18　你听，主持人说到我们这条街了。"
+          },
+          {
+            "id": "left-18",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "调回旧频道 · 19　听，电台里有人在报时。"
+          },
+          {
+            "id": "left-19",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "调回旧频道 · 20　这座城哪还有人听电台？"
+          },
+          {
+            "id": "left-20",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "调回旧频道 · 21　可我们这会儿就在听。"
+          },
+          {
+            "id": "left-21",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "调回旧频道 · 22　调频旋钮坏了，只能收到这个频道。"
+          },
+          {
+            "id": "left-22",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "调回旧频道 · 23　我以前在值班室见过一台一样的。"
+          },
+          {
+            "id": "left-23",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "调回旧频道 · 24　它也有一道这样的划痕吗？"
+          },
+          {
+            "id": "left-24",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "调回旧频道 · 25　让我看看背面的编号。"
+          },
+          {
+            "id": "left-25",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "调回旧频道 · 26　别碰天线，又要没声音了。"
+          }
+        ]
+      },
+      {
+        "id": "right",
+        "tag": "passage",
+        "text": "听完这首歌",
+        "rows": [
+          {
+            "id": "right-0",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "听完这首歌 · 1　可我们这会儿就在听。"
+          },
+          {
+            "id": "right-1",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "听完这首歌 · 2　调频旋钮坏了，只能收到这个频道。"
+          },
+          {
+            "id": "right-2",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "听完这首歌 · 3　我以前在值班室见过一台一样的。"
+          },
+          {
+            "id": "right-3",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "听完这首歌 · 4　它也有一道这样的划痕吗？"
+          },
+          {
+            "id": "right-4",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "听完这首歌 · 5　让我看看背面的编号。"
+          },
+          {
+            "id": "right-5",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "听完这首歌 · 6　别碰天线，又要没声音了。"
+          },
+          {
+            "id": "right-6",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "听完这首歌 · 7　窗外好像下雨了。"
+          },
+          {
+            "id": "right-7",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "听完这首歌 · 8　你听，主持人说到我们这条街了。"
+          },
+          {
+            "id": "right-8",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "听完这首歌 · 9　听，电台里有人在报时。"
+          },
+          {
+            "id": "right-9",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "听完这首歌 · 10　这座城哪还有人听电台？"
+          },
+          {
+            "id": "right-10",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "听完这首歌 · 11　可我们这会儿就在听。"
+          },
+          {
+            "id": "right-11",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "听完这首歌 · 12　调频旋钮坏了，只能收到这个频道。"
+          },
+          {
+            "id": "right-12",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "听完这首歌 · 13　我以前在值班室见过一台一样的。"
+          },
+          {
+            "id": "right-13",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "听完这首歌 · 14　它也有一道这样的划痕吗？"
+          },
+          {
+            "id": "right-14",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "听完这首歌 · 15　让我看看背面的编号。"
+          },
+          {
+            "id": "right-15",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "听完这首歌 · 16　别碰天线，又要没声音了。"
+          },
+          {
+            "id": "right-16",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "听完这首歌 · 17　窗外好像下雨了。"
+          },
+          {
+            "id": "right-17",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "听完这首歌 · 18　你听，主持人说到我们这条街了。"
+          },
+          {
+            "id": "right-18",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "听完这首歌 · 19　听，电台里有人在报时。"
+          },
+          {
+            "id": "right-19",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "听完这首歌 · 20　这座城哪还有人听电台？"
+          },
+          {
+            "id": "right-20",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "听完这首歌 · 21　可我们这会儿就在听。"
+          },
+          {
+            "id": "right-21",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "听完这首歌 · 22　调频旋钮坏了，只能收到这个频道。"
+          },
+          {
+            "id": "right-22",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "听完这首歌 · 23　我以前在值班室见过一台一样的。"
+          },
+          {
+            "id": "right-23",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "听完这首歌 · 24　它也有一道这样的划痕吗？"
+          },
+          {
+            "id": "right-24",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "听完这首歌 · 25　让我看看背面的编号。"
+          },
+          {
+            "id": "right-25",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "听完这首歌 · 26　别碰天线，又要没声音了。"
+          }
+        ]
+      },
+      {
+        "id": "0fd67615-e571-4df6-bcb8-6ea36d710977",
+        "tag": "end",
+        "text": ""
+      }
+    ],
+    "edges": [
+      {
+        "id": "e0",
+        "sourceNodeId": "root",
+        "targetNodeId": "q",
+        "sourcePointId": "root-output",
+        "targetPointId": "q-input"
+      },
+      {
+        "id": "e3",
+        "sourceNodeId": "q",
+        "targetNodeId": "answer",
+        "sourcePointId": "q-output",
+        "targetPointId": "answer-input"
+      },
+      {
+        "id": "e4",
+        "sourceNodeId": "answer",
+        "targetNodeId": "a",
+        "sourcePointId": "answer-output",
+        "targetPointId": "a-input"
+      },
+      {
+        "id": "e5",
+        "sourceNodeId": "answer",
+        "targetNodeId": "b",
+        "sourcePointId": "answer-output",
+        "targetPointId": "b-input"
+      },
+      {
+        "id": "e6",
+        "sourceNodeId": "a",
+        "targetNodeId": "left",
+        "sourcePointId": "a-output",
+        "targetPointId": "left-input"
+      },
+      {
+        "id": "e7",
+        "sourceNodeId": "b",
+        "targetNodeId": "right",
+        "sourcePointId": "b-output",
+        "targetPointId": "right-input"
+      },
+      {
+        "id": "1ee4fed4-776f-4dc3-9bc9-13b01523c555",
+        "sourceNodeId": "left",
+        "targetNodeId": "0fd67615-e571-4df6-bcb8-6ea36d710977",
+        "sourcePointId": "left-output",
+        "targetPointId": "0fd67615-e571-4df6-bcb8-6ea36d710977-input"
+      },
+      {
+        "id": "abffe73c-3f01-40db-aa9a-4adec9193fea",
+        "sourceNodeId": "right",
+        "targetNodeId": "0fd67615-e571-4df6-bcb8-6ea36d710977",
+        "sourcePointId": "right-output",
+        "targetPointId": "0fd67615-e571-4df6-bcb8-6ea36d710977-input"
+      }
+    ]
+  },
+  "layout": {
+    "nodes": [
+      {
+        "id": "root",
+        "position": {
+          "x": 400,
+          "y": 92
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "connectionPoints": [
+          {
+            "id": "root-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "root-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ],
+        "backgroundColor": "#E0E0E0"
+      },
+      {
+        "id": "q",
+        "position": {
+          "x": 400,
+          "y": 244
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "connectionPoints": [
+          {
+            "id": "q-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "q-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ],
+        "backgroundColor": "#E3F2FD",
+        "folded": false
+      },
+      {
+        "id": "answer",
+        "position": {
+          "x": 400,
+          "y": 5156
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "connectionPoints": [
+          {
+            "id": "answer-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "answer-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ],
+        "backgroundColor": "#E3F2FD"
+      },
+      {
+        "id": "a",
+        "position": {
+          "x": 170,
+          "y": 620
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "connectionPoints": [
+          {
+            "id": "a-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "a-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ],
+        "backgroundColor": "#E8F5E9"
+      },
+      {
+        "id": "b",
+        "position": {
+          "x": 470,
+          "y": 620
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "connectionPoints": [
+          {
+            "id": "b-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "b-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ],
+        "backgroundColor": "#E8F5E9"
+      },
+      {
+        "id": "left",
+        "position": {
+          "x": 195,
+          "y": 5430
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "connectionPoints": [
+          {
+            "id": "left-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "left-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ],
+        "backgroundColor": "#E3F2FD"
+      },
+      {
+        "id": "right",
+        "position": {
+          "x": 605,
+          "y": 5430
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "connectionPoints": [
+          {
+            "id": "right-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "right-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ],
+        "backgroundColor": "#E3F2FD"
+      },
+      {
+        "id": "0fd67615-e571-4df6-bcb8-6ea36d710977",
+        "position": {
+          "x": 400,
+          "y": 7334
+        },
+        "size": {
+          "width": 172,
+          "height": 100
+        },
+        "connectionPoints": [
+          {
+            "id": "0fd67615-e571-4df6-bcb8-6ea36d710977-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -50
+            }
+          },
+          {
+            "id": "0fd67615-e571-4df6-bcb8-6ea36d710977-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 50
+            }
+          }
+        ],
+        "backgroundColor": "#ffeded"
+      }
+    ],
+    "edges": [
+      {
+        "id": "e0"
+      },
+      {
+        "id": "e3"
+      },
+      {
+        "id": "e4"
+      },
+      {
+        "id": "e5"
+      },
+      {
+        "id": "e6"
+      },
+      {
+        "id": "e7"
+      },
+      {
+        "id": "1ee4fed4-776f-4dc3-9bc9-13b01523c555"
+      },
+      {
+        "id": "abffe73c-3f01-40db-aa9a-4adec9193fea"
+      }
+    ],
+    "viewState": {
+      "x": 64,
+      "y": 10,
+      "scale": 0.76
+    }
+  }
+}

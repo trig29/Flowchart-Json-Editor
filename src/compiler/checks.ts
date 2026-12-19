@@ -118,6 +118,8 @@ export function checkItems(sections: Section[], errors: Issue[]) {
           bad('游戏不会返回物品结果编号。三个结果块只能播放对白，并一起结束或汇入同一后续节点');
           continue;
         }
+        if (targets.some((t) => !!t!.automatic !== !!part.automatic))
+          bad('出示与结果在同一次播放中，请统一播放模式');
         part.next = targets[0]!.next;
         item.blocks = targets.map((t) => t!.block!);
       }

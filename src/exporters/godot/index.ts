@@ -1,14 +1,16 @@
 import { stateEmitter } from './state';
 import { ordered, type Branch, type Compilation, type Program, type Section, type Source } from '../../compiler';
 
+import type { Portrait } from '../../models/types';
+const side = (p?: Portrait) => (!p ? {} : 'clear' in p ? { clear: true } : { actor: p.actor, face: p.face });
 type Line =
-  | { actor: string; line: string }
+  | { actor: string; line: string; duration?: number; cue?: string; face?: ReturnType<typeof side>[] }
   | { pause_flag: true }
   | { end_flag: true }
   | { choose_flag: true; choices: { id: number; content: string; judge?: Record<string, boolean> }[] }
   | { present_item: { item_name: string; correct_block: number; wrong_block: number; missing_block: number } };
 type Command = { source: Source } & (
-  | { kind: 'play'; block: number; resume: boolean; branches?: Branch[] }
+  | { kind: 'play'; cues: { source: Source; text: string }[]; block: number; resume: boolean; branches?: Branch[] }
   | { kind: 'note'; text: string; stageId?: string }
 );
 type LocatedLine = { line: Line; source: Source; choices?: Branch[] };
@@ -41,9 +43,16 @@ function lower(section: Section, program: Program) {
     }
     if (!active) {
       if (block === undefined) throw Error('缺少播放块');
-      active = { kind: 'play', source, block, resume: lines.length > 0 };
+      active = { kind: 'play', cues: [], source, block, resume: lines.length > 0 };
       commands.push(active);
     }
+    const addCue = (t: Section['steps'][number]) => {
+      if (t.kind === 'dialogue' && t.cue?.trim())
+        active!.cues.push({
+          source: t.source,
+          text: 'TODO 句内演出 [' + t.cue.trim() + '] ' + (t.cueNote || t.text),
+        });
+    };
     if (s.kind === 'choice') {
       active.branches = s.branches;
       lines.push({
@@ -60,10 +69,21 @@ function lower(section: Section, program: Program) {
       });
     } else if (s.kind === 'present') {
       const [correct_block, wrong_block, missing_block] = s.blocks!;
+      for (const b of s.branches) program.sections[b.next!].steps.forEach(addCue);
       const item_name = program.variables.find((v) => v.id === s.item)!.gameId!;
       lines.push({ source, line: { present_item: { item_name, correct_block, wrong_block, missing_block } } });
     } else if (s.kind === 'dialogue') {
-      lines.push({ source, line: { actor: s.actor ?? '', line: s.text } });
+      addCue(s);
+      lines.push({
+        source,
+        line: {
+          actor: s.actor ?? '',
+          line: s.text,
+          duration: s.duration,
+          cue: s.cue?.trim() || undefined,
+          face: s.left || s.right ? [side(s.left), side(s.right)] : undefined,
+        },
+      });
       if (i === last) lines.push({ source, line: { end_flag: true } });
     }
   });
@@ -189,7 +209,11 @@ function renderScript(program: Program, groups: Command[][]): Output {
       }
       executable = true;
       if (c.branches) state.judges(c.branches, depth);
-      const call = c.resume ? 'continue_dialogue()' : 'play_dialogue(' + c.block + ')';
+      for (const cue of c.cues) for (const text of commentLines(cue.text)) emit(depth, '# ' + text, cue.source);
+      const mode = 'false, DialogueModule.PlaybackMode.AUTOMATIC';
+      const call = c.resume
+        ? 'continue_dialogue(' + (section.automatic ? mode : '') + ')'
+        : 'play_dialogue(' + c.block + (section.automatic ? ', ' + mode : '') + ')';
       const answer = simple ? 'answer' : 'answer_' + index;
       emit(depth, (c.branches ? 'var ' + answer + ' := ' : '') + 'await ' + call, c.source);
       emit(depth, 'if not is_event_running():', c.source);

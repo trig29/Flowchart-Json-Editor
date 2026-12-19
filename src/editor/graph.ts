@@ -65,7 +65,13 @@ export function setLines(c: Flowchart, n: Node, rows: Row[]) {
     patch(c, n.id, {
       tag: 'passage',
       text: n.rows ? n.text : '',
-      rows: rows.length ? rows : [line()],
+      rows: rows.length
+        ? rows.map((r) =>
+            r.kind === 'dialogue'
+              ? { ...r, actorRef: c.plot.resources.actors.find((a) => a.name === r.actor)?.id }
+              : { id: r.id, text: r.text, kind: r.kind, stageId: r.stageId, metadata: r.metadata }
+          )
+        : [line()],
       actor: undefined,
       stageId: undefined,
       backgroundColor: getTagColor('passage'),
@@ -159,6 +165,7 @@ export function split(c: Flowchart, n: Node, at: number, position: Position) {
   if (at < 1 || at >= rows.length) return { chart: c, id: n.id };
   const next = build('passage', position, rows.slice(at));
   next.graphId = n.graphId;
+  next.automatic = n.automatic;
   next.optionOrder = n.optionOrder;
   const chart = setLines(c, n, rows.slice(0, at));
   chart.nodes.push(next);
@@ -180,6 +187,7 @@ export function mergeTarget(c: Flowchart, n: Node) {
     !target ||
     target.id === n.id ||
     !lines(target).length ||
+    !!target.automatic !== !!n.automatic ||
     c.edges.some((e) => e.sourceNodeId === target.id && e.targetNodeId === n.id) ||
     c.edges.filter((e) => e.targetNodeId === target.id).length !== 1
   )
@@ -224,6 +232,14 @@ export function remove(c: Flowchart, keys: string[]) {
   const ids = expand(c, keys);
   return reconcileIds({
     ...c,
+    plot: {
+      ...c.plot,
+      groups: c.plot.groups?.flatMap((g) => {
+        if (!Array.isArray(g.members)) return [g];
+        const members = g.members.filter((id) => !ids.has(id));
+        return members.length ? [{ ...g, members }] : [];
+      }),
+    },
     nodes: c.nodes.filter((n) => !ids.has(n.id)),
     edges: c.edges.filter((e) => !ids.has(e.sourceNodeId) && !ids.has(e.targetNodeId)),
   });

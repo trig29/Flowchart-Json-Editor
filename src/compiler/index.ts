@@ -17,11 +17,12 @@ export type Branch = {
 };
 export type Step =
   | { kind: 'visit'; source: Source }
-  | { kind: 'dialogue' | 'stage' | 'dev'; source: Source; text: string; actor?: string; stageId?: string }
+  | (Omit<Row, 'kind' | 'id'> & { kind: 'dialogue' | 'stage' | 'dev'; source: Source; automatic?: boolean })
   | { kind: 'action'; source: Source; actions: Action[] }
   | { kind: 'condition' | 'choice'; source: Source; branches: Branch[] }
   | { kind: 'present'; source: Source; branches: Branch[]; item: string; blocks?: number[] };
 export interface Section {
+  automatic?: boolean;
   key: string;
   source: Source;
   title: string;
@@ -122,12 +123,27 @@ export function compile(input: Flowchart, startId?: string): Compilation {
     let n: Node = g.all.get(section.source.id)!;
     const pushRow = (row: Row) => {
       if (row.kind === 'comment') return;
+      const source = { id: n.id, row: row.id };
+      if (row.kind === 'dialogue') {
+        section.automatic = !!n.automatic;
+        for (const face of [row.left, row.right])
+          if (face && 'actor' in face && !face.actor.trim())
+            exportIssues.push({ ...source, level: '错误', message: '请填写立绘角色键或改为保持' });
+        if (row.cueNote?.trim() && !row.cue?.trim())
+          exportIssues.push({ ...source, level: '错误', message: '句内演出缺少 cue 键' });
+      }
       section.steps.push({
         kind: row.kind,
-        source: { id: n.id, row: row.id },
+        source,
         text: row.text,
         actor: row.actor,
         stageId: row.stageId,
+        automatic: n.automatic,
+        duration: row.duration,
+        cue: row.cue,
+        cueNote: row.cueNote,
+        left: row.left,
+        right: row.right,
       });
     };
     while (true) {
@@ -138,21 +154,19 @@ export function compile(input: Flowchart, startId?: string): Compilation {
       lines(n).forEach(pushRow);
       if (n.tag === 'action') section.steps.push({ kind: 'action', source, actions: n.actions! });
       if (n.optionOrder?.length) {
-        const branches: Branch[] = g
-          .options(n)
-          .map((o) => ({
-            source: { id: n.id, row: o.id },
-            value: o.choiceId!,
-            text: o.text,
-            next: null,
-            when: o.when,
-            once: o.once,
-            actions: o.actions,
-            judge:
-              n.tag !== 'condition' && (o.when?.terms.length || o.once)
-                ? 'opt_' + registered.get(section.source.id) + '_' + o.choiceId
-                : undefined,
-          }));
+        const branches: Branch[] = g.options(n).map((o) => ({
+          source: { id: n.id, row: o.id },
+          value: o.choiceId!,
+          text: o.text,
+          next: null,
+          when: o.when,
+          once: o.once,
+          actions: o.actions,
+          judge:
+            n.tag !== 'condition' && (o.when?.terms.length || o.once)
+              ? 'opt_' + registered.get(section.source.id) + '_' + o.choiceId
+              : undefined,
+        }));
         // Display order belongs to the writer. Block numbering follows stable return values.
         for (const branch of ordered(branches)) branch.next = register(first(branch.source.row!));
         if (n.tag === 'present') section.steps.push({ kind: 'present', source, branches, item: n.itemRef! });
@@ -162,6 +176,9 @@ export function compile(input: Flowchart, startId?: string): Compilation {
       const to = first(n.id);
       if (!to || g.all.get(to)!.tag === 'end') break;
       if (
+        (section.automatic !== undefined &&
+          lines(g.all.get(to)!).some((r) => r.kind === 'dialogue') &&
+          !!g.all.get(to)!.automatic !== section.automatic) ||
         n.tag === 'jump' ||
         n.tag === 'action' ||
         ['condition', 'action'].includes(g.all.get(to)!.tag) ||

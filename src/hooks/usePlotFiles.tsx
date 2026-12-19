@@ -33,6 +33,13 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
   const [recover, setRecover] = useState(false);
   const [saved, setSaved] = useState(() => serializePlot(state));
   const [revision, refresh] = useState(0);
+  const [tabs,setTabs]=useState<string[]>(()=>{try{const list=JSON.parse(localStorage.getItem('plot-tabs')||'[]');return Array.isArray(list)?list.filter(item=>typeof item==='string'):[];}catch{return [];}});
+  function updateTabs(list:string[]){
+    const recent=Array.from(new Set(list)).slice(-12);
+    setTabs(recent);
+    try{localStorage.setItem('plot-tabs',JSON.stringify(recent))}catch{setNotice('无法记住标签页');}
+  }
+  useEffect(()=>{if(path&&!tabs.includes(path))updateTabs([...tabs,path]);},[path]);
   const [session, resetCanvas] = useState(0);
   const [draftCount, count] = useState(() => drafts().length);
   const rawDisk = useRef<string>();
@@ -253,10 +260,16 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
     </SourceDialog> : null;
 
   function renamed(old: string, next: string) {
+    updateTabs(tabs.map(t=>t===old||t.startsWith(old+'\\')||t.startsWith(old+'/')?next+t.slice(old.length):t));
     if (path && (path === old || path.startsWith(old + '\\') || path.startsWith(old + '/')))
       setPath(next + path.slice(old.length));
   }
 
-  return { path, project, session, revision, renamed, save, open, newFile, folder, modal, draftCount,
+  const closeTab=(file:string)=>run(async()=>{
+    const rest=tabs.filter(t=>t!==file);
+    if(path===file){await leave();activate(createFlowchart(),null);}
+    updateTabs(rest);
+  });
+  return { tabs,closeTab,path, project, session, revision, renamed, save, open, newFile, folder, modal, draftCount,
     showRecovery: () => setRecover(true), notice, dirty, setViewport };
 }

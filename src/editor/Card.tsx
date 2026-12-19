@@ -4,6 +4,7 @@ import { createContext, useContext, useLayoutEffect, useState, type KeyboardEven
 import {
   Handle,
   Position,
+  useStore,
   useUpdateNodeInternals,
   type NodeProps,
   type Node as RFNode,
@@ -47,7 +48,7 @@ import {
 } from './graph';
 import { splitPosition, height, optionHeight, routeEdge, rowHeight, width } from './layout';
 
-export type CardModel = RFNode<{ node: Node }, 'story'>;
+export type CardModel = RFNode<{ node: Node; bundle?: { title: string; expand: () => void } }, 'story'>;
 export type Selection = { ids: string[]; row?: string; edge?: string };
 export type Paste = { id: string; at: number; rows: Row[]; replace: boolean };
 export type Update = (c: Flowchart) => Flowchart;
@@ -94,14 +95,14 @@ function move<T>(arr: T[], from: number, to: number) {
   return next;
 }
 
-function ScriptLines({ node: n }: { node: Node }) {
+export function ScriptLines({ node: n, script = false }: { node: Node; script?: boolean }) {
   const { graph, edit, type, begin, finish, focus, select, selection, paste } = useContext(Tools);
   const rows = lines(n);
   const [menu, setMenu] = useState('');
   const [above, placeAbove] = useState(false);
   function openMenu(el: HTMLElement, id: string) {
     const rect = el.getBoundingClientRect();
-    const bottom = el.closest('.drawing')!.getBoundingClientRect().bottom;
+    const bottom = el.closest('.drawing,.manuscript')!.getBoundingClientRect().bottom;
     placeAbove(bottom - rect.bottom < 280 && rect.top > 320);
     setMenu(id);
   }
@@ -140,7 +141,7 @@ function ScriptLines({ node: n }: { node: Node }) {
       focus(n.id, rows[i - 1].id);
     }
   }
-  if (n.folded)
+  if (!script && n.folded)
     return (
       <button className="summary nodrag" onClick={() => edit((c) => patch(c, n.id, { folded: false }))}>
         {rows.length} 行 · {rows.filter((r) => r.kind === 'stage').length} 处演出　{rows[0]?.text}
@@ -155,7 +156,7 @@ function ScriptLines({ node: n }: { node: Node }) {
           <div
             key={r.id}
             className={'script-row ' + r.kind + (selection.row === r.id ? ' current' : '')}
-            style={{ height: rowHeight(r) }}
+            style={script ? undefined : { height: rowHeight(r) }}
             data-row={r.id}
             onClick={activate}
             onDragOver={(e) => e.preventDefault()}
@@ -198,6 +199,19 @@ function ScriptLines({ node: n }: { node: Node }) {
               </span>
             )}
             <textarea
+              ref={(el) => {
+                if (
+                  script &&
+                  el &&
+                  el.offsetWidth &&
+                  (el.dataset.sized !== r.text || el.dataset.width !== String(el.offsetWidth))
+                ) {
+                  el.dataset.sized = r.text;
+                  el.dataset.width = String(el.offsetWidth);
+                  el.style.height = '0px';
+                  el.style.height = el.scrollHeight + 2 + 'px';
+                }
+              }}
               className="body"
               aria-label={isLine ? '台词' : kinds[r.kind]}
               placeholder={isLine ? '输入台词，/ 插入标记' : '填写' + kinds[r.kind]}
@@ -412,7 +426,7 @@ function Options({ node: n }: { node: Node }) {
   );
 }
 
-export function StoryCard({ data: { node: original }, selected }: NodeProps<CardModel>) {
+export function StoryCard({ data: { node: original, bundle }, selected }: NodeProps<CardModel>) {
   const { graph, edit, add, locate, select } = useContext(Tools);
   const n = graph.all.get(original.id) ?? original;
   const kind = kindOf(n),
@@ -420,11 +434,22 @@ export function StoryCard({ data: { node: original }, selected }: NodeProps<Card
   const items = graph.options(n);
   const hasChoice = kind === 'choiceFlag' || !!items.length;
   const update = useUpdateNodeInternals();
+  const density = useStore((s) => (s.transform[2] < 0.36 ? 0 : s.transform[2] < 0.64 ? 1 : 2));
   const h = height(n, graph);
   const signature = items.map((t) => t.id + ':' + optionHeight(t.text)).join(',');
   useLayoutEffect(() => {
     update(n.id);
-  }, [n.id, update, h, signature]);
+  }, [n.id, update, h, signature, density, bundle?.title]);
+  if (bundle)
+    return (
+      <article className="collapsed-group">
+        <Handle type="target" position={Position.Top} id="enter" isConnectable={false} />
+        <button className="nodrag" onClick={bundle.expand}>
+          展开 · {bundle.title}
+        </button>
+        <Handle type="source" position={Position.Bottom} id={n.id} isConnectable={false} />
+      </article>
+    );
   const target = graph.edges.find((e) => e.sourceNodeId === n.id)?.targetNodeId;
   const simple = (kind === 'root' && !hasChoice) || kind === 'end';
   return (
@@ -439,7 +464,10 @@ export function StoryCard({ data: { node: original }, selected }: NodeProps<Card
         <b>{caption(n)}</b>
         {kind === 'passage' && (
           <>
-            <small>{lines(n).length} 行</small>
+            <small>
+              {n.automatic ? '自动 · ' : ''}
+              {lines(n).length} 行
+            </small>
             <button
               className="nodrag"
               title={n.folded ? '展开' : '折叠'}
@@ -450,7 +478,19 @@ export function StoryCard({ data: { node: original }, selected }: NodeProps<Card
           </>
         )}
       </header>
-      {kind === 'passage' && <ScriptLines node={n} />}
+      {kind === 'passage' &&
+        (density === 2 || selected ? (
+          <ScriptLines node={n} />
+        ) : (
+          <button className="compact-story nodrag" onClick={() => locate(n.id)}>
+            {density
+              ? (lines(n).find((r) => r.kind === 'dialogue')?.text || lines(n)[0]?.text || '') +
+                ' · ' +
+                lines(n).filter((r) => r.kind === 'stage').length +
+                ' 处演出'
+              : caption(n)}
+          </button>
+        ))}
       {hasChoice && <Options node={n} />}
       {!simple && !hasChoice && kind !== 'passage' && (
         <button className="summary nodrag" onClick={() => (target ? locate(target) : select({ ids: [n.id] }))}>

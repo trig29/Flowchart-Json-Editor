@@ -24,11 +24,14 @@ const header = z.object({
   exportSettings: meta,
 }).strict();
 
+const portrait = z.union([z.object({clear:z.literal(true)}).strict(),z.object({actor:z.string(),face:z.string(),ref:id.optional()}).strict()]);
 const logicNode = z.object({
   id, tag: z.enum(['root', 'dialogue', 'option', 'choiceFlag', 'comment', 'stage', 'passage', 'jump', 'end','condition','action','present']),
-  graphId:id.optional(),gotoGraph:id.optional(),when:rule.optional(),once:z.boolean().optional(),actions:z.array(action).optional(),itemRef:z.string().optional(),
+  automatic:z.boolean().optional(), graphId:id.optional(),gotoGraph:id.optional(),when:rule.optional(),once:z.boolean().optional(),actions:z.array(action).optional(),itemRef:z.string().optional(),
   text: z.string(), actor: z.string().optional(), metadata: meta,
   rows: z.array(z.object({
+    actorRef:id.optional(), duration:z.number().finite().nonnegative().optional(),
+    left:portrait.optional(),right:portrait.optional(),cue:z.string().optional(),cueNote:z.string().optional(),
     id, kind: z.enum(['dialogue','stage','dev','comment']), text: z.string(),
     actor: z.string().optional(), stageId: z.string().regex(/^S\d+$/).optional(), metadata: meta,
   }).strict()).min(1).optional(),
