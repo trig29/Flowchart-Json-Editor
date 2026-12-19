@@ -1,3 +1,4 @@
+import { destinations, pageId } from './logic';
 import type { Flowchart, Node, Row, RowKind } from '../models/types';
 export const kinds: Record<RowKind, string> = {
   dialogue: '对白',
@@ -32,13 +33,8 @@ export type GraphIndex = ReturnType<typeof indexGraph>;
 export type Issue = { level: '错误' | '草稿' | '提醒'; message: string; id: string; row?: string; field?: 'event' };
 export function inspect(c: Flowchart, g = indexGraph(c)) {
   const issues: Issue[] = [];
-  const out = new Map<string, string[]>();
-  for (const e of c.edges) {
-    const group = out.get(e.sourceNodeId) ?? [];
-    group.push(e.targetNodeId);
-    out.set(e.sourceNodeId, group);
-  }
-  const root = c.nodes.find((n) => n.tag === 'root')!;
+  const out = destinations(c);
+  const root = c.nodes.find((n) => n.tag === 'root' && pageId(c, n) === c.plot.event.entry)!;
   const reachable = new Set([root.id]);
   for (const id of reachable) for (const target of out.get(id) ?? []) reachable.add(target);
   if (!c.plot.event.map || !c.plot.event.name)
@@ -56,7 +52,7 @@ export function inspect(c: Flowchart, g = indexGraph(c)) {
     if (n.tag === 'choiceFlag' && !n.optionOrder?.length) problem('错误', '选择卡片没有选项');
     if (n.tag === 'option' && !n.text.trim()) problem('草稿', '选项文字为空');
     if (n.tag === 'option' && !g.owners.has(n.id)) problem('错误', '选项需要唯一的选择来源');
-    if (targets.some((t) => g.all.get(t)?.tag === 'root') || targets.includes(n.id))
+    if ((!n.gotoGraph && targets.some((t) => g.all.get(t)?.tag === 'root')) || targets.includes(n.id))
       problem('错误', '不能跳回开始节点或自身');
     if (
       targets.length &&

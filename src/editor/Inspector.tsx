@@ -1,4 +1,8 @@
-import { useContext } from 'react';
+import { LogicFields } from './Logic';
+import { pageId, pages } from '../domain/logic';
+import { jumpGraph } from './graph';
+import { Play } from 'lucide-react';
+import { useContext, useRef, useEffect } from 'react';
 import { ArrowDownRight, ChevronRight, CornerLeftUp, GitMerge, Plus, Scissors, Trash2, X } from 'lucide-react';
 import type { Node, RowKind } from '../models/types';
 import { Tools } from './Card';
@@ -21,25 +25,66 @@ import {
 import { splitPosition } from './layout';
 
 function Exit({ node, owner }: { node: Node; owner: Node }) {
-  const { graph, edit, locate, add } = useContext(Tools);
+  const { graph, edit, locate, add, selection } = useContext(Tools);
   const { edges, cards } = graph;
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (node.tag === 'option' && selection.row === node.id) panel.current?.scrollIntoView({ block: 'nearest' });
+  }, [selection.row, node.id, node.tag]);
   const current = edges.filter((e) => e.sourceNodeId === node.id);
   return (
-    <div className="exit-config">
+    <div ref={panel} className="exit-config">
+      {node.tag === 'option' && owner.tag !== 'present' && (
+        <details className="branch-logic" open={selection.row === node.id}>
+          <summary>
+            {owner.tag === 'condition' ? '配置判断与动作' : '显示条件与动作'}
+            {node.once ? ' · 仅一次' : ''}
+          </summary>
+          <LogicFields
+            node={node}
+            condition={owner.tag === 'condition'}
+            fallback={owner.optionOrder?.[owner.optionOrder.length - 1] === node.id && owner.tag === 'condition'}
+          />
+        </details>
+      )}
       <label>
         {node.tag === 'option' ? node.text || '空选项' : '后续节点'}
         <select
           aria-label={'后续 · ' + (node.text || caption(node))}
-          value={node.explicitEnd ? '$end' : (current[0]?.targetNodeId ?? '')}
+          value={
+            node.gotoGraph
+              ? '$graph:' + node.gotoGraph
+              : node.explicitEnd
+                ? '$end'
+                : (current[0]?.targetNodeId ?? '')
+          }
           onChange={(e) => {
             const id = e.target.value;
+            if (id.startsWith('$graph:')) {
+              edit((c) => jumpGraph(c, node.id, id.slice(7)));
+              return;
+            }
             edit((c) => link(c, node.id, id === '$end' ? undefined : id, id === '$end'));
           }}
         >
           <option value="">未连接</option>
-          {node.tag === 'option' && <option value="$end">在此结束</option>}
+          {node.tag === 'jump' &&
+            pages(graph.chart)
+              .filter((p) => p.id !== pageId(graph.chart, node))
+              .map((p) => (
+                <option key={p.id} value={'$graph:' + p.id}>
+                  切换到 · {p.name}
+                </option>
+              ))}
+          {node.tag === 'option' && owner.tag !== 'present' && <option value="$end">在此结束</option>}
           {cards
-            .filter((t) => (t.id !== owner.id || node.tag === 'option') && t.tag !== 'root' && t.tag !== 'option')
+            .filter(
+              (t) =>
+                pageId(graph.chart, t) === pageId(graph.chart, owner) &&
+                (t.id !== owner.id || node.tag === 'option') &&
+                t.tag !== 'root' &&
+                t.tag !== 'option'
+            )
             .map((t, i) => (
               <option key={t.id} value={t.id}>
                 {i + 1} · {label(t)}
@@ -53,7 +98,17 @@ function Exit({ node, owner }: { node: Node; owner: Node }) {
           定位 · {label(graph.all.get(edge.targetNodeId)!)}
         </button>
       ))}
-      {!current.length && !node.explicitEnd && (
+      {node.gotoGraph && (
+        <button
+          onClick={() => {
+            const to = cards.find((t) => t.tag === 'root' && pageId(graph.chart, t) === node.gotoGraph);
+            if (to) locate(to.id);
+          }}
+        >
+          查看目标图
+        </button>
+      )}
+      {!current.length && !node.gotoGraph && !node.explicitEnd && (
         <div className="branch-buttons">
           {(['passage', 'choiceFlag', 'jump', 'end'] as CardKind[]).map((kind, i) => (
             <button key={kind} onClick={() => add(kind, node.id)}>
@@ -68,7 +123,19 @@ function Exit({ node, owner }: { node: Node; owner: Node }) {
 }
 
 export function Inspector() {
-  const { graph: g, selection: s, select, edit, type, begin, finish, focus, locate, add } = useContext(Tools);
+  const {
+    graph: g,
+    selection: s,
+    select,
+    edit,
+    type,
+    begin,
+    finish,
+    focus,
+    locate,
+    add,
+    preview,
+  } = useContext(Tools);
   const n = g.all.get(s.ids[0]);
   const edge = g.edges.find((e) => e.id === s.edge);
   const props = { onFocus: begin, onBlur: finish };
@@ -200,6 +267,14 @@ export function Inspector() {
           />
         </label>
       )}
+      {n.tag !== 'end' && (
+        <button onClick={() => preview(n.id)}>
+          <Play />
+          从此节点预演
+        </button>
+      )}
+      {(n.tag === 'present' || n.tag === 'action') && <LogicFields node={n} />}
+      {n.tag === 'condition' && <p>按从上到下的顺序判断，进入首个匹配的分支。均不满足时进入「其他」。</p>}
       {row && (
         <>
           <h4>
@@ -333,7 +408,7 @@ export function Problems({ issues, close }: { issues: Issue[]; close: () => void
           onClick={() => {
             close();
             locate(issue.id, issue.row);
-            if (issue.field==='event') select({ ids: [] });
+            if (issue.field === 'event') select({ ids: [] });
           }}
         >
           <em data-level={issue.level}>{issue.level}</em>

@@ -1,10 +1,12 @@
+import { stateEmitter } from './state';
 import { ordered, type Branch, type Compilation, type Program, type Section, type Source } from '../../compiler';
 
 type Line =
   | { actor: string; line: string }
   | { pause_flag: true }
   | { end_flag: true }
-  | { choose_flag: true; choices: { id: number; content: string }[] };
+  | { choose_flag: true; choices: { id: number; content: string; judge?: Record<string, boolean> }[] }
+  | { present_item: { item_name: string; correct_block: number; wrong_block: number; missing_block: number } };
 type Command = { source: Source } & (
   | { kind: 'play'; block: number; resume: boolean; branches?: Branch[] }
   | { kind: 'note'; text: string; stageId?: string }
@@ -16,14 +18,17 @@ export interface Generated {
   gd: Output;
 }
 
-function lower(section: Section) {
+function lower(section: Section, program: Program) {
   const lines: LocatedLine[] = [];
   const commands: Command[] = [];
   const { block, steps } = section;
   let active: Extract<Command, { kind: 'play' }> | undefined;
-  const last = steps.reduce((i, s, j) => (s.kind === 'dialogue' || s.kind === 'choice' ? j : i), -1);
+  const last = steps.reduce(
+    (i, s, j) => (s.kind === 'dialogue' || s.kind === 'choice' || s.kind === 'present' ? j : i),
+    -1
+  );
   steps.forEach((s, i) => {
-    if (s.kind === 'visit') return;
+    if (s.kind === 'visit' || s.kind === 'action' || s.kind === 'condition') return;
     const { source } = s;
     if (s.kind === 'stage' || s.kind === 'dev') {
       // Only split a running call if there is something left to resume.
@@ -43,10 +48,21 @@ function lower(section: Section) {
       active.branches = s.branches;
       lines.push({
         source,
-        line: { choose_flag: true, choices: s.branches.map((b) => ({ id: b.value, content: b.text })) },
+        line: {
+          choose_flag: true,
+          choices: s.branches.map((b) => ({
+            id: b.value,
+            content: b.text,
+            judge: b.judge ? { [b.judge]: true } : undefined,
+          })),
+        },
         choices: s.branches,
       });
-    } else {
+    } else if (s.kind === 'present') {
+      const [correct_block, wrong_block, missing_block] = s.blocks!;
+      const item_name = program.variables.find((v) => v.id === s.item)!.gameId!;
+      lines.push({ source, line: { present_item: { item_name, correct_block, wrong_block, missing_block } } });
+    } else if (s.kind === 'dialogue') {
       lines.push({ source, line: { actor: s.actor ?? '', line: s.text } });
       if (i === last) lines.push({ source, line: { end_flag: true } });
     }
@@ -54,24 +70,30 @@ function lower(section: Section) {
   return { commands, lines };
 }
 
-function renderJson(program: Program, blocks: LocatedLine[][]): Output {
-  const content = JSON.stringify({ [program.event]: blocks.map((b) => b.map((l) => l.line)) }, null, 2) + '\n';
+function renderJson(program: Program, sets: Map<string, LocatedLine[][]>): Output {
+  const data = Object.fromEntries([...sets].map(([key, blocks]) => [key, blocks.map((b) => b.map((l) => l.line))]));
+  const content = JSON.stringify(data, null, 2) + '\n';
   const locations: Output['locations'] = [];
-  let cursor = 2;
-  for (const block of blocks) {
-    locations[cursor++] = block[0].source;
-    for (const entry of block) {
-      const end = cursor + JSON.stringify(entry.line, null, 2).split('\n').length;
-      while (cursor < end) locations[cursor++] = entry.source;
-      if (entry.choices) {
-        let at = end - 2;
-        for (const b of [...entry.choices].reverse()) {
-          at -= 4;
-          locations.fill(b.source, at, at + 4);
+  let cursor = 1;
+  for (const blocks of sets.values()) {
+    cursor++;
+    for (const block of blocks) {
+      locations[cursor++] = block[0].source;
+      for (const entry of block) {
+        const end = cursor + JSON.stringify(entry.line, null, 2).split('\n').length;
+        while (cursor < end) locations[cursor++] = entry.source;
+        if (entry.choices) {
+          let at = end - 2;
+          for (const b of [...entry.choices].reverse()) {
+            const endChoice = at;
+            at -= b.judge ? 7 : 4;
+            locations.fill(b.source, at, endChoice);
+          }
         }
       }
+      locations[cursor++] = block[block.length - 1].source;
     }
-    locations[cursor++] = block[block.length - 1].source;
+    cursor++;
   }
   return { name: program.map + '.json', content, locations };
 }
@@ -94,14 +116,21 @@ function renderScript(program: Program, groups: Command[][]): Output {
   const targets = groups[0].flatMap((c) =>
     c.kind === 'play' && c.branches ? c.branches.flatMap((b) => b.next ?? []) : []
   );
-  const linear = sections.every(
-    (s, i) =>
-      s.next === (i === sections.length - 1 ? null : i + 1) &&
-      !groups[i].some((c) => c.kind === 'play' && c.branches)
-  );
+  const multi = program.keys.length !== 1 || program.keys[0] !== program.event;
+  const state = stateEmitter(program, emit);
+  const control =
+    multi || sections.some((s) => s.steps.some((t) => ['action', 'condition', 'present'].includes(t.kind)));
+  const linear =
+    !control &&
+    sections.every(
+      (s, i) =>
+        s.next === (i === sections.length - 1 ? null : i + 1) &&
+        !groups[i].some((c) => c.kind === 'play' && c.branches)
+    );
   const simple =
     linear ||
-    (sections[0].next === null &&
+    (!control &&
+      sections[0].next === null &&
       !targets.includes(0) &&
       new Set(targets).size === targets.length &&
       sections
@@ -109,7 +138,14 @@ function renderScript(program: Program, groups: Command[][]): Output {
         .every((s, i) => s.next === null && !groups[i + 1].some((c) => c.kind === 'play' && c.branches)));
   emit(0, 'extends EventBase');
   emit(0, '');
+  if (multi) {
+    emit(0, 'func before_ready() -> void:');
+    emit(1, 'auto_load_dialogue = false');
+    emit(0, '');
+  }
   emit(0, 'func run_event() -> void:');
+  if (multi) emit(1, 'var loaded_key := ""');
+  state.declare();
   function transition(to: number | null, depth: number, source: Source) {
     if (to === null) emit(depth, 'return', source);
     else emit(depth, 'step = ' + to, source);
@@ -117,6 +153,26 @@ function renderScript(program: Program, groups: Command[][]): Output {
   function body(index: number, depth: number) {
     const group = groups[index],
       section = sections[index];
+    if (multi && section.block !== undefined) {
+      emit(depth, 'if loaded_key != "' + section.key + '":', section.source);
+      emit(depth + 1, 'dialogue_init(map_name, "' + section.key + '")', section.source);
+      emit(depth + 1, 'loaded_key = "' + section.key + '"');
+    }
+    for (const step of section.steps) {
+      if (step.kind === 'action') state.actions(step.actions, depth, step.source);
+      if (step.kind === 'condition') {
+        step.branches.forEach((b, i) => {
+          emit(
+            depth,
+            i === step.branches.length - 1 ? 'else:' : (i ? 'elif ' : 'if ') + state.predicate(b) + ':',
+            b.source
+          );
+          state.actions(b.actions, depth + 1, b.source);
+          transition(b.next, depth + 1, b.source);
+        });
+        return;
+      }
+    }
     let hasChoice = false;
     let executable = false;
     for (const c of group) {
@@ -132,6 +188,7 @@ function renderScript(program: Program, groups: Command[][]): Output {
         continue;
       }
       executable = true;
+      if (c.branches) state.judges(c.branches, depth);
       const call = c.resume ? 'continue_dialogue()' : 'play_dialogue(' + c.block + ')';
       const answer = simple ? 'answer' : 'answer_' + index;
       emit(depth, (c.branches ? 'var ' + answer + ' := ' : '') + 'await ' + call, c.source);
@@ -143,6 +200,7 @@ function renderScript(program: Program, groups: Command[][]): Output {
         for (const b of ordered(c.branches)) {
           if (!simple) emit(depth + 1, '# ' + commentLines(b.text).join(' '), b.source);
           emit(depth + 1, b.value + ':', b.source);
+          state.pick(b, depth + 2);
           if (simple && b.next !== null) body(b.next, depth + 2);
           else transition(b.next, depth + 2, b.source);
         }
@@ -159,7 +217,16 @@ function renderScript(program: Program, groups: Command[][]): Output {
     emit(1, 'var step := 0');
     emit(1, 'while is_event_running():');
     emit(2, 'match step:');
+    const run = new Set([0]);
+    for (const i of run) {
+      const section = sections[i];
+      if (section.next !== null) run.add(section.next);
+      for (const step of section.steps)
+        if (step.kind === 'choice' || step.kind === 'condition')
+          for (const b of step.branches) if (b.next !== null) run.add(b.next);
+    }
     sections.forEach((section, i) => {
+      if (!run.has(i)) return;
       const first = section.steps.find((s) => s.kind === 'dialogue');
       const title = [section.title, first && 'text' in first ? first.text.slice(0, 32) : '']
         .filter(Boolean)
@@ -178,11 +245,15 @@ function renderScript(program: Program, groups: Command[][]): Output {
 export function generate(result: Compilation): Generated {
   if (!result.canExport || !result.program) throw Error('请先修复导出问题');
   const program = result.program;
-  const groups = program.sections.map(lower);
-  const blocks = groups.map((g) => g.lines).filter((b) => b.length);
-  let block = 0;
-  for (const { commands, lines } of groups) {
+  const groups = program.sections.map((s) => lower(s, program));
+  const sets = new Map<string, LocatedLine[][]>();
+  for (const [i, { commands, lines }] of groups.entries()) {
     if (!lines.length) continue;
+    const key = program.sections[i].key;
+    const blocks = sets.get(key) ?? [];
+    const block = blocks.length;
+    blocks.push(lines);
+    sets.set(key, blocks);
     const plays = commands.filter((c) => c.kind === 'play');
     const last = lines[lines.length - 1].line;
     if (
@@ -192,10 +263,9 @@ export function generate(result: Compilation): Generated {
     ) {
       throw Error('播放块与脚本不一致 · ' + block);
     }
-    block++;
   }
   return {
-    json: renderJson(program, blocks),
+    json: renderJson(program, sets),
     gd: renderScript(
       program,
       groups.map((g) => g.commands)

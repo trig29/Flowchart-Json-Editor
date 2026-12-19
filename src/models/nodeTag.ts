@@ -7,6 +7,9 @@ export interface NodeTagDef {
 }
 
 export const NODE_TAGS: NodeTagDef[] = [
+  {tag:'condition',label:'判断',color:'#e3f6ef'},
+  {tag:'action',label:'状态修改',color:'#f1ebff'},
+  {tag:'present',label:'出示物品',color:'#fff4e3'},
   { tag: 'passage', label: '对白段', color: '#E3F2FD' },
   { tag: 'end', label: '结束', color: '#ffeded' },
   { tag: 'jump', label: '跳转', color: '#f0ecff' },

@@ -1,3 +1,5 @@
+import { pages, resultNames } from '../domain/logic';
+import { PackageOpen, SlidersHorizontal, Split } from 'lucide-react';
 import { createContext, useContext, useLayoutEffect, useState, type KeyboardEvent } from 'react';
 import {
   Handle,
@@ -50,6 +52,8 @@ export type Selection = { ids: string[]; row?: string; edge?: string };
 export type Paste = { id: string; at: number; rows: Row[]; replace: boolean };
 export type Update = (c: Flowchart) => Flowchart;
 export interface Actions {
+  settings: () => void;
+  preview: (id: string) => void;
   graph: GraphIndex;
   selection: Selection;
   select: (s: Selection) => void;
@@ -64,6 +68,9 @@ export interface Actions {
 }
 export const Tools = createContext<Actions>(null!);
 export const icons = {
+  condition: Split,
+  action: SlidersHorizontal,
+  present: PackageOpen,
   root: Play,
   passage: MessageSquareText,
   choiceFlag: GitFork,
@@ -306,12 +313,22 @@ function ScriptLines({ node: n }: { node: Node }) {
 function Options({ node: n }: { node: Node }) {
   const { graph, edit, type, begin, finish, focus, select, selection } = useContext(Tools);
   const items = graph.options(n);
+  const condition = n.tag === 'condition',
+    present = n.tag === 'present';
   function add() {
+    if (present) return;
     const result = addOption(graph.chart, n);
+    if (condition) {
+      const order = n.optionOrder!;
+      result.chart = patch(patch(result.chart, result.id, { text: '条件 ' + items.length }), n.id, {
+        optionOrder: [...order.slice(0, -1), result.id, order[order.length - 1]],
+      });
+    }
     edit(() => result.chart);
     focus(n.id, result.id);
   }
   const reorder = (from: number, to: number) => {
+    if (present || (condition && Math.max(from, to) >= items.length - 1)) return;
     const order = n.optionOrder!;
     edit((c) =>
       patch(c, n.id, { optionOrder: move(order, order.indexOf(items[from].id), order.indexOf(items[to].id)) })
@@ -342,7 +359,8 @@ function Options({ node: n }: { node: Node }) {
             className="body"
             aria-label="选项正文"
             placeholder="填写选项"
-            value={o.text}
+            readOnly={present || (condition && i === items.length - 1)}
+            value={present ? resultNames[i] : o.text}
             onFocus={() => {
               select({ ids: [n.id], row: o.id });
               begin();
@@ -356,26 +374,39 @@ function Options({ node: n }: { node: Node }) {
               }
             }}
           />
-          <div className="small-actions">
-            <button disabled={!i} onClick={() => reorder(i, i - 1)} title="上移选项">
-              <ArrowUp />
-            </button>
-            <button disabled={i === items.length - 1} onClick={() => reorder(i, i + 1)} title="下移选项">
-              <ArrowDown />
-            </button>
-            <button title="删除选项" onClick={() => edit((c) => remove(c, [o.id]))}>
-              <Trash2 />
-            </button>
-          </div>
+          {o.once || o.when || o.actions?.length ? (
+            <small className="rule-mark">{o.once ? '一次' : o.when ? '条件' : '动作'}</small>
+          ) : null}
+          {!present && !(condition && i === items.length - 1) && (
+            <div className="small-actions">
+              <button disabled={!i} onClick={() => reorder(i, i - 1)} title="上移选项">
+                <ArrowUp />
+              </button>
+              <button
+                disabled={i === items.length - (condition ? 2 : 1)}
+                onClick={() => reorder(i, i + 1)}
+                title="下移选项"
+              >
+                <ArrowDown />
+              </button>
+              <button title="删除选项" onClick={() => edit((c) => remove(c, [o.id]))}>
+                <Trash2 />
+              </button>
+            </div>
+          )}
           {o.explicitEnd && <span className="end-label">结束</span>}
           <Output id={o.id} side />
         </div>
       ))}
       <div className="row-actions">
-        <button onClick={add}>
-          <Plus />
-          添加选项
-        </button>
+        {present ? (
+          <small>目标 · {graph.chart.plot.variables.find((v) => v.id === n.itemRef)?.name || '待选择物品'}</small>
+        ) : (
+          <button onClick={add}>
+            <Plus />
+            {condition ? '添加判断分支' : '添加选项'}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -424,10 +455,16 @@ export function StoryCard({ data: { node: original }, selected }: NodeProps<Card
       {!simple && !hasChoice && kind !== 'passage' && (
         <button className="summary nodrag" onClick={() => (target ? locate(target) : select({ ids: [n.id] }))}>
           <CornerDownLeft />
-          {target ? '定位 · ' + label(graph.all.get(target)!) : '在右侧选择目标'}
+          {kind === 'action'
+            ? '修改状态 · ' + (n.actions?.length ?? 0) + ' 项'
+            : n.gotoGraph
+              ? '转到 · ' + pages(graph.chart).find((p) => p.id === n.gotoGraph)?.name
+              : target
+                ? '定位 · ' + label(graph.all.get(target)!)
+                : '在右侧选择目标'}
         </button>
       )}
-      {kind !== 'end' && (!hasChoice || target) && <Output id={n.id} />}
+      {kind !== 'end' && !n.gotoGraph && (!hasChoice || target) && <Output id={n.id} />}
       {kind === 'root' && !target && !hasChoice && (
         <button
           className="first-node nodrag"
@@ -446,8 +483,12 @@ export function StoryCard({ data: { node: original }, selected }: NodeProps<Card
 
 export function StoryEdge(props: EdgeProps) {
   const { add, graph } = useContext(Tools);
-  const route = routeEdge(graph, props.sourceHandleId ?? props.source,
-    { x: props.sourceX, y: props.sourceY }, { x: props.targetX, y: props.targetY });
+  const route = routeEdge(
+    graph,
+    props.sourceHandleId ?? props.source,
+    { x: props.sourceX, y: props.sourceY },
+    { x: props.targetX, y: props.targetY }
+  );
   const [path, x, y] = route ? [route.d, route.x, route.y] : getBezierPath(props);
   return (
     <>

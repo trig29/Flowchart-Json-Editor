@@ -1,3 +1,4 @@
+import type { Action, Rule } from '../domain/logic';
 /**
  * Core data models for the flowchart editor.
  * These types are designed to be serializable to JSON and extensible
@@ -27,7 +28,7 @@ export interface ConnectionPoint {
  * Node tag (type) for story authoring.
  * Color in UI represents the tag.
  */
-export type NodeTag = 'root' | 'dialogue' | 'option' | 'choiceFlag' | 'comment' | 'stage' | 'passage' | 'jump' | 'end';
+export type NodeTag = 'root' | 'dialogue' | 'option' | 'choiceFlag' | 'comment' | 'stage' | 'passage' | 'jump' | 'end' | 'condition' | 'action' | 'present';
 
 export type RowKind = 'dialogue' | 'stage' | 'dev' | 'comment';
 export interface Row {
@@ -69,6 +70,12 @@ export interface Node {
   optionOrder?: string[];
   choiceId?: number;
   explicitEnd?: boolean;
+  graphId?: string;
+  gotoGraph?: string;
+  when?: Rule;
+  once?: boolean;
+  actions?: Action[];
+  itemRef?: string;
   backgroundColor: string;
   connectionPoints: ConnectionPoint[];
   // Future extensibility: metadata for narrative events, conditions, etc.

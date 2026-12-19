@@ -56,16 +56,18 @@ export function makeRoom(chart: Flowchart, previous?: Flowchart) {
       .map((n) => n.id)
   );
   if (!growing.size) return chart;
-  const boxes: { moved: boolean; x: number; y: number; right: number; bottom: number }[] = [];
+  const boxes: { page?: string; moved: boolean; x: number; y: number; right: number; bottom: number }[] = [];
   const positions = new Map<string, Position>();
   for (const n of [...g.cards].sort((a, b) => topLeft(a).y - topLeft(b).y)) {
     const { x, y } = topLeft(n);
     let next = y;
     for (const box of boxes) {
+      if (box.page !== n.graphId) continue;
       if (!box.moved && !growing.has(n.id) && next === y) continue;
       if (x + width(n) + 12 > box.x && x < box.right + 12 && next < box.bottom + 24) next = box.bottom + 65;
     }
     boxes.push({
+      page: n.graphId,
       moved: next !== y || growing.has(n.id),
       x,
       y: next,

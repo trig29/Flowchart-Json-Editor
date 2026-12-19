@@ -1,3 +1,4 @@
+import { pageId, resultNames } from '../domain/logic';
 import { indexGraph, lines } from '../domain/graph';
 export * from '../domain/graph';
 import { reconcileIds } from '../domain/document';
@@ -5,8 +6,11 @@ import { createNode, createEdge } from '../models/flowchart';
 import { getTagColor } from '../models/nodeTag';
 import type { Flowchart, Node, Position, Row, RowKind } from '../models/types';
 
-export type CardKind = 'passage' | 'choiceFlag' | 'jump' | 'end';
+export type CardKind = 'passage' | 'choiceFlag' | 'jump' | 'end' | 'condition' | 'action' | 'present';
 export const names = {
+  condition: '判断',
+  action: '状态修改',
+  present: '出示物品',
   passage: '对白段',
   choiceFlag: '选择',
   jump: '跳转',
@@ -92,6 +96,7 @@ export function link(c: Flowchart, source: string, target?: string, end = false)
   const b = c.nodes.find((n) => n.id === target);
   if (
     !a ||
+    (b && pageId(c, a) !== pageId(c, b)) ||
     a.tag === 'end' ||
     a.tag === 'choiceFlag' ||
     a.optionOrder?.length ||
@@ -103,11 +108,12 @@ export function link(c: Flowchart, source: string, target?: string, end = false)
     return c;
   const edges = c.edges.filter((e) => e.sourceNodeId !== source);
   if (b) edges.push(wire(a, b));
-  return reconcileIds({ ...patch(c, source, { explicitEnd: end || undefined }), edges });
+  return reconcileIds({ ...patch(c, source, { explicitEnd: end || undefined, gotoGraph: undefined }), edges });
 }
 
 export function addOption(c: Flowchart, owner: Node) {
   const item = build('option', owner.position);
+  item.graphId = owner.graphId;
   const chart = reconcileIds({ ...c, nodes: [...c.nodes, item], edges: [...c.edges, wire(owner, item)] });
   return { chart, id: item.id };
 }
@@ -118,11 +124,14 @@ export function insert(
   position: Position,
   from?: string,
   edgeId?: string,
-  rows?: Row[]
+  rows?: Row[],
+  graphId?: string
 ) {
   const n = build(tag, position, rows);
   let chart = { ...c, nodes: [...c.nodes, n] };
   const old = c.edges.find((e) => e.id === edgeId);
+  const page = c.nodes.find((t) => t.id === (old?.sourceNodeId ?? from))?.graphId ?? graphId;
+  n.graphId = page === c.plot.event.entry ? undefined : page;
   if (old) {
     const previous = c.nodes.find((node) => node.id === old.sourceNodeId)!;
     const target = c.nodes.find((node) => node.id === old.targetNodeId)!;
@@ -132,6 +141,12 @@ export function insert(
       { ...wire(n, target), metadata: old.metadata, color: old.color },
     ];
   } else if (from) chart = link(chart, from, n.id);
+  if (tag === 'condition' || tag === 'present') {
+    for (const text of tag === 'condition' ? ['条件 1', '其他'] : resultNames) {
+      const item = addOption(chart, n);
+      chart = patch(item.chart, item.id, { text });
+    }
+  }
   if (tag === 'choiceFlag') {
     chart = addOption(chart, n).chart;
     chart = addOption(chart, n).chart;
@@ -143,6 +158,7 @@ export function split(c: Flowchart, n: Node, at: number, position: Position) {
   const rows = lines(n);
   if (at < 1 || at >= rows.length) return { chart: c, id: n.id };
   const next = build('passage', position, rows.slice(at));
+  next.graphId = n.graphId;
   next.optionOrder = n.optionOrder;
   const chart = setLines(c, n, rows.slice(0, at));
   chart.nodes.push(next);
@@ -212,7 +228,7 @@ export function remove(c: Flowchart, keys: string[]) {
     edges: c.edges.filter((e) => !ids.has(e.sourceNodeId) && !ids.has(e.targetNodeId)),
   });
 }
-export function duplicate(c: Flowchart, source: Flowchart, keys: string[], offset: Position) {
+export function duplicate(c: Flowchart, source: Flowchart, keys: string[], offset: Position, destination?: string) {
   const ids = expand(source, keys);
   const mapping = new Map([...ids].map((id) => [id, uid()]));
   const copies = source.nodes
@@ -223,6 +239,11 @@ export function duplicate(c: Flowchart, source: Flowchart, keys: string[], offse
         ...n,
         id,
         position: { x: n.position.x + offset.x, y: n.position.y + offset.y },
+        graphId: destination ? (destination === c.plot.event.entry ? undefined : destination) : n.graphId,
+        when: n.when && {
+          ...n.when,
+          terms: n.when.terms.map((t) => (t.chosen ? { ...t, ref: mapping.get(t.ref) ?? t.ref } : t)),
+        },
         connectionPoints: n.connectionPoints.map((p) => ({ ...p, id: id + '-' + p.id })),
         rows: n.rows?.map((row) => ({ ...row, id: uid(), stageId: undefined })),
         stageId: undefined,
@@ -248,4 +269,25 @@ export function duplicate(c: Flowchart, source: Flowchart, keys: string[], offse
     chart: reconcileIds({ ...c, nodes: [...c.nodes, ...copies], edges: [...c.edges, ...links] }),
     ids: keys.flatMap((k) => mapping.get(k) ?? []),
   };
+}
+
+export function addGraph(c: Flowchart, name: string, key: string, id: string = uid()) {
+  const root = {
+    ...createNode(uid(), { x: 400, y: 200 }, { width: 180, height: 80 }),
+    graphId: id,
+    tag: 'root' as const,
+    text: '对话开始',
+    backgroundColor: getTagColor('root'),
+  };
+  return {
+    id,
+    chart: {
+      ...c,
+      nodes: [...c.nodes, root],
+      plot: { ...c.plot, graphs: [...(c.plot.graphs ?? []), { id, name, key }] },
+    },
+  };
+}
+export function jumpGraph(c: Flowchart, id: string, to: string) {
+  return patch(link(c, id), id, { gotoGraph: to || undefined });
 }

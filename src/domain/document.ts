@@ -1,3 +1,4 @@
+import {variable,rule,action} from './logic';
 import { z } from 'zod';
 import type { Flowchart, Node } from '../models/types';
 import { getTagColor } from '../models/nodeTag';
@@ -15,14 +16,17 @@ const header = z.object({
   title: z.string(),
   event: z.object({ map: z.string(), name: z.string(), entry: id }).strict(),
   resources: z.object({ actors: z.array(asset), items: z.array(asset), flags: z.array(asset) }).strict(),
-  variables: z.array(z.object({ id, name: id, initial: z.union([z.boolean(), number.int()]) }).strict()),
+  variables: z.array(variable),
+  mainKey:z.string().optional(),
+  graphs:z.array(z.object({id,key:z.string(),name:z.string()}).strict()).optional(),
   nextChoice: z.record(count),
   nextStage: count,
   exportSettings: meta,
 }).strict();
 
 const logicNode = z.object({
-  id, tag: z.enum(['root', 'dialogue', 'option', 'choiceFlag', 'comment', 'stage', 'passage', 'jump', 'end']),
+  id, tag: z.enum(['root', 'dialogue', 'option', 'choiceFlag', 'comment', 'stage', 'passage', 'jump', 'end','condition','action','present']),
+  graphId:id.optional(),gotoGraph:id.optional(),when:rule.optional(),once:z.boolean().optional(),actions:z.array(action).optional(),itemRef:z.string().optional(),
   text: z.string(), actor: z.string().optional(), metadata: meta,
   rows: z.array(z.object({
     id, kind: z.enum(['dialogue','stage','dev','comment']), text: z.string(),
@@ -133,7 +137,9 @@ export function readV2(raw: unknown): Flowchart {
     throw Error('流程图字段损坏 ' + issue.path.join('.') + ' · ' + issue.message);
   }
   const { graph, layout, ...plot } = checked.data;
-  if (graph.id !== plot.event.entry || graph.nodes.filter(n => n.tag === 'root').length !== 1)
+  const ids=unique([{id:graph.id},...(plot.graphs??[])],'对白图');
+  if (graph.id !== plot.event.entry || graph.nodes.some(n=>!ids.has(n.graphId??graph.id)) ||
+    [...ids.keys()].some(key=>graph.nodes.filter(n=>n.tag==='root' && (n.graphId??graph.id)===key).length!==1))
     throw Error('入口图或开始节点无效');
   unique(plot.variables, '局部变量');
   for (const entries of Object.values(plot.resources)) unique(entries, '资料');
@@ -148,6 +154,7 @@ export function readV2(raw: unknown): Flowchart {
     if (!styles.has(edge.id) || !boxes.get(from)?.connectionPoints.some(p => p.type === 'output' && p.id === edge.sourcePointId)
         || !boxes.get(to)?.connectionPoints.some(p => p.type === 'input' && p.id === edge.targetPointId))
       throw Error('连线引用了不存在的节点或端口 · ' + edge.id);
+    if((logic.get(from)?.graphId??graph.id)!==(logic.get(to)?.graphId??graph.id))throw Error('跨图连接请使用跳转');
     const group = children.get(from) ?? new Set<string>();
     group.add(to);
     children.set(from, group);

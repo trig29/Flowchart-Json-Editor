@@ -1,3 +1,4 @@
+import {logicUI} from './logic-ui';
 import { writing } from './writing';
 import { chromium, type Page } from 'playwright-core';
 import { createServer } from 'vite';
@@ -131,6 +132,7 @@ async function main() {
         await lab(page,url,false);
         await editor(page,url);
         await writing(page);
+        await logicUI(page);
         assert.deepEqual(errors,[]);
       } catch(err) {
         await page.screenshot({path:'.cache/failure.png'});

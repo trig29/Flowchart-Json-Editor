@@ -145,7 +145,8 @@ export function Delivery({ review, close, play }: { review: Review; close: () =>
               {bundle
                 ? 'ZIP 内含 source/ 可编辑流程图和 game/ 游戏文件。'
                 : '将新建 ' + event + ' 目录，重名自动编号。'}
-              只导出对白键 <b>{event}</b>，请将此键合入同名地图文件 <b>{files.json.name}</b>。
+              本事件的对白键为 <b>{result.program?.keys.join('、')}</b>，请将这些键合入同名地图文件{' '}
+              <b>{files.json.name}</b>。
             </p>
           </>
         )}

@@ -25,9 +25,14 @@ function verify(data: Delivery) {
     throw Error('地图或事件文件名无效');
   const parsed = JSON.parse(json);
   if (
-    Object.keys(parsed).length !== 1 ||
-    !Array.isArray(parsed[event]) ||
-    !parsed[event].length ||
+    !Object.keys(parsed).length ||
+    Object.entries(parsed).some(
+      ([key, blocks]) =>
+        !/^[a-z][a-z0-9_]*$/.test(key) ||
+        !Array.isArray(blocks) ||
+        !blocks.length ||
+        blocks.some((b) => !Array.isArray(b) || !b.length)
+    ) ||
     !script.startsWith('extends EventBase\n')
   )
     throw Error('游戏导出内容无效');

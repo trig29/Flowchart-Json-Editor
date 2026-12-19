@@ -1,3 +1,6 @@
+import { Settings } from './editor/Logic';
+import { pageId, pages, pageChart } from './domain/logic';
+import { SlidersHorizontal, PackageOpen, Split } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Background,
@@ -108,6 +111,8 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
   const [review, setReview] = useState<Review>();
   const [replay, setReplay] = useState<Replay>();
   const playing = !!replay;
+  const [settings, configure] = useState(false);
+  const [page, switchPage] = useState(state.plot.event.entry);
   const graph = useMemo(
     () => indexGraph(playing ? { ...state, nodes: state.nodes.map((n) => ({ ...n, folded: false })) } : state),
     [state, playing]
@@ -143,11 +148,11 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
   const words = talks.reduce((sum, r) => sum + r.text.replace(/\s/g, '').length, 0);
   const selected = graph.all.get(s.ids[0]);
 
-  function openReview(mode: Review['mode']) {
+  function openReview(mode: Review['mode'], startId?: string) {
     showMenu(false);
     showProblems(false);
     const snapshot = { ...stateRef.current, viewState: view.current ?? stateRef.current.viewState };
-    const result = compile(snapshot);
+    const result = compile(snapshot, startId);
     if (mode === 'check' && result.program) {
       setReplay(start(result.program));
       return;
@@ -165,12 +170,24 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
   }
   const frame = replay?.frames[replay.frames.length - 1];
   const active = frame?.step?.source;
-  const route = [state.nodes.find((n) => n.tag === 'root')!.id, ...(replay?.frames.flatMap((f) => f.path) ?? [])];
+  const route = replay ? [replay.program.entry, ...replay.frames.flatMap((f) => f.path)] : [];
   if (playing && !frame?.step) {
     const exit = state.edges.find((e) => e.sourceNodeId === route[route.length - 1]);
     if (exit) route.push(exit.targetNodeId);
   }
-  const cursorId = graph.parent(active?.id ?? route[route.length - 1]);
+  const cursorId = graph.parent(active?.id ?? route[route.length - 1] ?? '');
+  const current = playing
+    ? (graph.all.get(cursorId)?.graphId ?? state.plot.event.entry)
+    : pages(state).some((p) => p.id === page)
+      ? page
+      : state.plot.event.entry;
+  const cards = graph.cards.filter((n) => pageId(state, n) === current);
+  function go(id: string) {
+    switchPage(id);
+    select(empty);
+    showProblems(false);
+    requestAnimationFrame(() => void rf.setViewport({ x: 0, y: 0, zoom: 1 }));
+  }
   const visited = new Set(route);
   const pairs = new Set(route.slice(1).map((id, i) => JSON.stringify([route[i], id])));
   useEffect(() => {
@@ -215,12 +232,16 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
   const fit = () => requestAnimationFrame(() => void rf.fitView({ padding: 0.16, maxZoom: 1, duration: 200 }));
   const organize = () => {
     hint(false);
-    edit(arrange);
+    edit((c) => {
+      const arranged = indexGraph(arrange(pageChart(c, current)));
+      return { ...c, nodes: c.nodes.map((n) => arranged.all.get(n.id) ?? n) };
+    });
     fit();
   };
   const locate = (id: string, row?: string) => {
     const n = graph.all.get(id);
     if (!n) return;
+    switchPage(pageId(state, n));
     if (row && n.folded) edit((c) => patch(c, id, { folded: false }));
     select({ ids: [id], row });
     const size = area.current!.clientHeight;
@@ -279,7 +300,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
         else at.x += 395;
       }
     }
-    const result = insert(stateRef.current, tag, at, source, edge);
+    const result = insert(stateRef.current, tag, at, source, edge, undefined, current);
     edit(() => result.chart);
     const n = result.chart.nodes.find((t) => t.id === result.id)!;
     focus(n.id, n.rows?.[0]?.id ?? n.optionOrder?.[0]);
@@ -289,10 +310,12 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
       add(tag, undefined, s.edge);
       return;
     }
-    const only = graph.cards.length === 1 ? graph.cards[0] : undefined;
+    const only = cards.length === 1 ? cards[0] : undefined;
     const source = graph.all.get(s.row ?? '')?.tag === 'option' ? graph.all.get(s.row!) : (selected ?? only);
     const auto =
       source &&
+      !source.gotoGraph &&
+      pageId(state, source) === current &&
       !source.explicitEnd &&
       !source.optionOrder &&
       source.tag !== 'choiceFlag' &&
@@ -321,14 +344,15 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
         })
       );
     } else {
-      const root = graph.cards.length === 1 ? graph.cards[0] : undefined;
+      const root = cards.length === 1 ? cards[0] : undefined;
       const result = insert(
         state,
         'passage',
         root ? below(root, graph) : center(),
         root?.id,
         undefined,
-        paste.rows
+        paste.rows,
+        current
       );
       edit(() => result.chart);
       id = result.id;
@@ -355,7 +379,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
     if (!cards.length) return;
     const dest = lastPointer.current ?? center();
     const offset = { x: dest.x - cards[0].position.x + 32, y: dest.y - cards[0].position.y + 32 };
-    const result = duplicate(state, data.chart, data.ids, offset);
+    const result = duplicate(state, data.chart, data.ids, offset, current);
     edit(() => result.chart);
     select({ ids: result.ids });
     lastPointer.current = { x: dest.x + 34, y: dest.y + 34 };
@@ -412,6 +436,8 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
   });
   const tools: Actions = {
     graph,
+    settings: () => configure(true),
+    preview: (id) => openReview('check', id),
     selection: playing ? { ids: [cursorId], row: active?.row } : s,
     select,
     edit,
@@ -426,7 +452,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
     },
     locate,
   };
-  const nodes: CardModel[] = graph.cards.map((n) => ({
+  const nodes: CardModel[] = cards.map((n) => ({
     id: n.id,
     type: 'story',
     position: topLeft(n),
@@ -437,25 +463,27 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
     selected: playing ? cursorId === n.id : s.ids.includes(n.id),
     deletable: n.tag !== 'root',
   }));
-  const edges = graph.edges.map((e) => {
-    const selected = playing ? pairs.has(JSON.stringify([e.sourceNodeId, e.targetNodeId])) : e.id === s.edge;
-    const color = selected ? '#6353cc' : e.color || '#929bb7';
-    return {
-      id: e.id,
-      type: 'story',
-      source: graph.parent(e.sourceNodeId),
-      sourceHandle: e.sourceNodeId,
-      target: e.targetNodeId,
-      targetHandle: 'enter',
-      selected,
-      markerEnd: { type: MarkerType.ArrowClosed, color },
-      style: {
-        stroke: color,
-        strokeWidth: selected ? 2.6 : 1.8,
-        strokeDasharray: graph.all.get(e.sourceNodeId)?.tag === 'jump' ? '6 4' : '',
-      },
-    };
-  });
+  const edges = graph.edges
+    .filter((e) => pageId(state, graph.all.get(e.sourceNodeId)!) === current)
+    .map((e) => {
+      const selected = playing ? pairs.has(JSON.stringify([e.sourceNodeId, e.targetNodeId])) : e.id === s.edge;
+      const color = selected ? '#6353cc' : e.color || '#929bb7';
+      return {
+        id: e.id,
+        type: 'story',
+        source: graph.parent(e.sourceNodeId),
+        sourceHandle: e.sourceNodeId,
+        target: e.targetNodeId,
+        targetHandle: 'enter',
+        selected,
+        markerEnd: { type: MarkerType.ArrowClosed, color },
+        style: {
+          stroke: color,
+          strokeWidth: selected ? 2.6 : 1.8,
+          strokeDasharray: graph.all.get(e.sourceNodeId)?.tag === 'jump' ? '6 4' : '',
+        },
+      };
+    });
   function onNodesChange(changes: NodeChange<CardModel>[]) {
     const movements = new Map<string, Position>();
     const picking = changes.filter((c) => c.type === 'select');
@@ -489,7 +517,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
   const image = async (format: 'svg' | 'png') => {
     showMenu(false);
     try {
-      await exportPicture(state, format);
+      await exportPicture(pageChart(state, current), format);
     } catch (e) {
       setError(String(e));
     }
@@ -507,6 +535,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
         ))}
       </datalist>
       {files.modal}
+      {settings && <Settings close={() => configure(false)} go={go} />}
       {review && (
         <Delivery
           review={review}
@@ -658,10 +687,25 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
           </div>
           {!project && (
             <div className="outline">
+              <div className="graph-switch">
+                <button onClick={() => configure(true)}>
+                  <SlidersHorizontal />
+                  变量与对白图
+                </button>
+                {state.plot.graphs?.length ? (
+                  <select aria-label="切换对白图" value={current} onChange={(e) => go(e.target.value)}>
+                    {pages(state).map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} · {p.key || '未命名'}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
+              </div>
               <h4>
-                剧情节点 <small>{graph.cards.length}</small>
+                剧情节点 <small>{cards.length}</small>
               </h4>
-              {graph.cards.map((n) => {
+              {cards.map((n) => {
                 const Icon = icons[kindOf(n)];
                 return (
                   <button
@@ -695,6 +739,18 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
             <button onClick={() => addFromSelection('choiceFlag')}>
               <GitFork />
               选择
+            </button>
+            <button onClick={() => addFromSelection('condition')}>
+              <Split />
+              判断
+            </button>
+            <button onClick={() => addFromSelection('action')}>
+              <SlidersHorizontal />
+              状态
+            </button>
+            <button onClick={() => addFromSelection('present')}>
+              <PackageOpen />
+              出示物品
             </button>
             <button onClick={() => addFromSelection('jump')}>
               <Waypoints />

@@ -1,14 +1,28 @@
+import { destinations, pages, pageId, type Action, type Variable, type Rule } from '../domain/logic';
+import { checkLogic, checkItems, checkCycles, checkVisibility } from './checks';
 import { readV2, serializePlot } from '../domain/document';
 import { indexGraph, inspect, lines, type Issue } from '../domain/graph';
 import type { Flowchart, Node, Row } from '../models/types';
 
 export type Source = { id: string; row?: string };
-export type Branch = { source: Source; value: number; text: string; next: number | null };
+export type Branch = {
+  when?: Rule;
+  once?: boolean;
+  actions?: Action[];
+  judge?: string;
+  source: Source;
+  value: number;
+  text: string;
+  next: number | null;
+};
 export type Step =
   | { kind: 'visit'; source: Source }
   | { kind: 'dialogue' | 'stage' | 'dev'; source: Source; text: string; actor?: string; stageId?: string }
-  | { kind: 'choice'; source: Source; branches: Branch[] };
+  | { kind: 'action'; source: Source; actions: Action[] }
+  | { kind: 'condition' | 'choice'; source: Source; branches: Branch[] }
+  | { kind: 'present'; source: Source; branches: Branch[]; item: string; blocks?: number[] };
 export interface Section {
+  key: string;
   source: Source;
   title: string;
   steps: Step[];
@@ -17,7 +31,10 @@ export interface Section {
   block?: number;
 }
 export interface Program {
+  entry: string;
   sections: Section[];
+  variables: Variable[];
+  keys: string[];
   event: string;
   map: string;
 }
@@ -29,8 +46,9 @@ export interface Compilation {
 export const ordered = (options: Branch[]) => [...options].sort((a, b) => a.value - b.value);
 const reserved = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i;
 
-export function compile(input: Flowchart): Compilation {
-  const rootId = input.nodes.find((n) => n.tag === 'root')?.id ?? '';
+export function compile(input: Flowchart, startId?: string): Compilation {
+  const rootId =
+    startId ?? input.nodes.find((n) => n.tag === 'root' && pageId(input, n) === input.plot.event.entry)?.id ?? '';
   let chart: Flowchart;
   try {
     chart = readV2(JSON.parse(serializePlot(input)));
@@ -39,32 +57,35 @@ export function compile(input: Flowchart): Compilation {
   }
   const { map, name: event } = chart.plot.event;
   const g = indexGraph(chart);
-  const root = g.all.get(rootId)!;
-  const outgoing = new Map<string, string[]>();
-  for (const e of chart.edges) {
-    const list = outgoing.get(e.sourceNodeId) ?? [];
-    list.push(e.targetNodeId);
-    outgoing.set(e.sourceNodeId, list);
-  }
+  const root = g.all.get(rootId);
+  if (!root || root.tag === 'option')
+    return { issues: [{ id: rootId, level: '错误', message: '预演起点无效' }], canExport: false };
+  const outgoing = destinations(chart);
   const reachable = new Set([root.id]);
   for (const id of reachable) for (const target of outgoing.get(id) ?? []) reachable.add(target);
   const issues: Issue[] = [];
   const error = (id: string, message: string) =>
     issues.push({ id: g.parent(id), row: g.owners.has(id) ? id : undefined, level: '错误', message });
   // Names are required only by the exporter. Writers can rehearse an untitled event.
-  const naming: Issue[] = [];
+  const exportIssues: Issue[] = [];
   for (const issue of inspect(chart, g)) {
     if (issue.field === 'event') {
-      naming.push({ ...issue, level: '错误' });
+      exportIssues.push({ ...issue, level: '错误' });
       continue;
     }
-    if (!reachable.has(issue.id) && issue.level !== '提醒') continue;
+    if ((!reachable.has(issue.id) && issue.level !== '提醒') || (reachable.has(issue.id) && issue.level === '提醒'))
+      continue;
     const row = issue.row && lines(g.all.get(issue.id)!).find((r) => r.id === issue.row);
     if (row && (row.kind === 'comment' || row.kind === 'dev')) continue;
     issues.push({ ...issue, level: issue.level === '草稿' ? '错误' : issue.level });
   }
   if (reserved.test(map) || reserved.test(event))
-    naming.push({ level: '错误', field: 'event', id: rootId, message: '地图或事件 ID 使用了 Windows 保留文件名' });
+    exportIssues.push({
+      level: '错误',
+      field: 'event',
+      id: rootId,
+      message: '地图或事件 ID 使用了 Windows 保留文件名',
+    });
   for (const id of reachable) {
     const n = g.all.get(id)!;
     const targets = outgoing.get(id) ?? [];
@@ -73,7 +94,8 @@ export function compile(input: Flowchart): Compilation {
     if (n.optionOrder?.length && ['jump', 'end', 'option'].includes(n.tag)) error(id, '选项来源无效');
     if (n.tag === 'option' && (!n.choiceId || !g.owners.has(id))) error(id, '选项缺少所属选择或返回编号');
   }
-  const failed = (): Compilation => ({ issues: [...issues, ...naming], canExport: false });
+  checkLogic(g, reachable, error, exportIssues);
+  const failed = (): Compilation => ({ issues: [...issues, ...exportIssues], canExport: false });
   if (issues.some((i) => i.level === '错误')) return failed();
 
   const first = (id: string) => outgoing.get(id)?.[0];
@@ -89,10 +111,12 @@ export function compile(input: Flowchart): Compilation {
     if (known !== undefined) return known;
     const index = sections.length;
     registered.set(id, index);
-    sections.push({ source: { id }, steps: [], title: '', next: null });
+    const key = pages(chart).find((p) => p.id === pageId(chart, g.all.get(id)!))!.key;
+    sections.push({ key, source: { id }, steps: [], title: '', next: null });
     return index;
   }
-  register(root.optionOrder?.length ? root.id : first(root.id));
+  register(root.tag !== 'root' || root.optionOrder?.length || incoming.has(root.id) ? root.id : first(root.id));
+  const counts = new Map<string, number>();
   let blocks = 0;
   for (const section of sections) {
     let n: Node = g.all.get(section.source.id)!;
@@ -112,40 +136,51 @@ export function compile(input: Flowchart): Compilation {
       if (!section.title && (n.tag === 'passage' || n.tag === 'choiceFlag' || n.tag === 'jump'))
         section.title = n.text;
       lines(n).forEach(pushRow);
+      if (n.tag === 'action') section.steps.push({ kind: 'action', source, actions: n.actions! });
       if (n.optionOrder?.length) {
         const branches: Branch[] = g
           .options(n)
-          .map((o) => ({ source: { id: n.id, row: o.id }, value: o.choiceId!, text: o.text, next: null }));
+          .map((o) => ({
+            source: { id: n.id, row: o.id },
+            value: o.choiceId!,
+            text: o.text,
+            next: null,
+            when: o.when,
+            once: o.once,
+            actions: o.actions,
+            judge:
+              n.tag !== 'condition' && (o.when?.terms.length || o.once)
+                ? 'opt_' + registered.get(section.source.id) + '_' + o.choiceId
+                : undefined,
+          }));
         // Display order belongs to the writer. Block numbering follows stable return values.
         for (const branch of ordered(branches)) branch.next = register(first(branch.source.row!));
-        section.steps.push({ kind: 'choice', source, branches });
+        if (n.tag === 'present') section.steps.push({ kind: 'present', source, branches, item: n.itemRef! });
+        else section.steps.push({ kind: n.tag === 'condition' ? 'condition' : 'choice', source, branches });
         break;
       }
       const to = first(n.id);
       if (!to || g.all.get(to)!.tag === 'end') break;
-      if (n.tag === 'jump' || incoming.get(to)! > 1 || registered.has(to)) {
+      if (
+        n.tag === 'jump' ||
+        n.tag === 'action' ||
+        ['condition', 'action'].includes(g.all.get(to)!.tag) ||
+        incoming.get(to)! > 1 ||
+        registered.has(to)
+      ) {
         section.next = register(to);
         break;
       }
       n = g.all.get(to)!;
     }
-    if (section.steps.some((s) => s.kind === 'dialogue' || s.kind === 'choice')) section.block = blocks++;
-  }
-  // Stage placeholders and comments do not yield at runtime. Reject pure logic cycles.
-  const checked = new Set<number>();
-  for (let start = 0; start < sections.length; start++) {
-    const path = new Set<number>();
-    let at: number | null = start;
-    while (at !== null && !checked.has(at) && sections[at].block === undefined) {
-      if (path.has(at)) {
-        error(sections[at].source.id, '回环中没有对白或选择，运行时无法等待输入');
-        break;
-      }
-      path.add(at);
-      at = sections[at].next;
+    if (section.steps.some((s) => s.kind === 'dialogue' || s.kind === 'choice' || s.kind === 'present')) {
+      section.block = counts.get(section.key) ?? 0;
+      counts.set(section.key, section.block + 1);
+      blocks++;
     }
-    for (const i of path) checked.add(i);
   }
+  checkCycles(sections, error);
+  checkItems(sections, exportIssues);
   // A cycle with interactions can be rehearsed, but a branch with no route to an end deserves a warning.
   const predecessors = new Map<string, string[]>();
   const terminating = new Set<string>();
@@ -163,5 +198,18 @@ export function compile(input: Flowchart): Compilation {
       issues.push({ level: '提醒', id: section.source.id, message: '此路径无法到达结束，请检查是否需要退出选项' });
   if (!blocks) error(root.id, '入口没有可播放的对白或选择');
   if (issues.some((i) => i.level === '错误')) return failed();
-  return { program: { sections, map, event }, issues: [...issues, ...naming], canExport: naming.length === 0 };
+  const program: Program = {
+    entry: root.id,
+    sections,
+    map,
+    event,
+    variables: chart.plot.variables,
+    keys: [...counts.keys()],
+  };
+  checkVisibility(program, exportIssues);
+  return {
+    program,
+    issues: [...issues, ...exportIssues],
+    canExport: !startId && !exportIssues.some((i) => i.level === '错误'),
+  };
 }

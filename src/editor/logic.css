@@ -1,0 +1,167 @@
+.logic-settings {
+  display: grid;
+  gap: 12px;
+}
+.source-dialog:has(.logic-settings) {
+  width: min(780px, 94vw);
+}
+.logic-settings input,
+.logic-settings select,
+.graph-switch select,
+.sim input[type='number'] {
+  border: 1px solid #dcdeed;
+  background: #fafbff;
+  border-radius: 6px;
+  padding: 8px 9px;
+  min-width: 0;
+  font: inherit;
+  color: var(--ink);
+}
+.logic-settings input:focus,
+.logic-settings select:focus,
+.graph-switch select:focus {
+  border-color: var(--accent);
+}
+.logic-settings .new-var,
+.logic-settings .page-edit,
+.logic-settings .variable,
+.logic-settings label,
+.rule > div,
+.sim label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.logic-settings .variable {
+  font-size: 13px;
+}
+.logic-settings .variable input:not([type='number']),
+.logic-settings .new-var input,
+.logic-settings .page-edit input,
+.sim span {
+  flex: 1;
+}
+.logic-settings small,
+.logic-settings label {
+  white-space: nowrap;
+}
+.logic-settings label input,
+.logic-settings label select {
+  width: 76px;
+}
+.logic-settings > button,
+.logic-fields > button {
+  color: var(--accent);
+  background: var(--soft);
+}
+.graph-switch {
+  display: grid;
+  gap: 6px;
+  margin: 0 4px 12px;
+}
+.graph-switch select {
+  font-size: 12px;
+  width: 100%;
+}
+.outline .graph-switch button {
+  background: var(--soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.fields .once {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.fields .once input {
+  margin: 0;
+  accent-color: var(--accent);
+  height: 15px;
+  width: 15px;
+}
+.logic-fields {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.branch-logic {
+  padding: 8px 0;
+}
+.branch-logic summary,
+.sim summary {
+  color: var(--accent);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 12px;
+}
+.branch-logic[open] summary {
+  margin-bottom: 10px;
+}
+.rule {
+  background: #f2f4fa;
+  border-radius: 8px;
+  padding: 2px 8px 8px;
+}
+.fields .rule input,
+.fields .rule select {
+  background: #fff;
+  min-width: 0;
+  padding: 5px;
+  height: 30px;
+}
+.rule-mark {
+  font-size: 10px;
+  color: var(--tint);
+  margin-top: 5px;
+}
+.story-card.condition {
+  --tint: #008463;
+  --pale: #e0f7f0;
+}
+.story-card.action {
+  --tint: #7245bc;
+  --pale: #f1eaff;
+}
+.story-card.present {
+  --tint: #9d540d;
+  --pale: #ffedd8;
+}
+.sim {
+  padding: 10px 18px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.sim > div {
+  margin: 6px 0;
+  color: var(--minor);
+}
+.sim > button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+}
+.rehearsal .sim label {
+  padding: 5px 0;
+}
+.sim b {
+  color: var(--accent);
+}
+.sim input[type='number'] {
+  width: 80px;
+}
+@media (max-width: 1300px) {
+  .tools button {
+    padding: 5px;
+    gap: 3px;
+  }
+  .tools {
+    padding: 0 6px;
+    gap: 1px;
+  }
+}
+@media (max-width: 1070px) {
+  .tools button svg:not(:only-child) {
+    display: none;
+  }
+}

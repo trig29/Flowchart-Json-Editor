@@ -1,0 +1,1173 @@
+{
+  "format": "plot-editor",
+  "schemaVersion": 2,
+  "documentId": "69da79aa-911c-4a65-ae4a-9d6a45185b8a",
+  "title": "天台随身物品",
+  "event": {
+    "map": "roof",
+    "entry": "main",
+    "name": "roof_talk_1"
+  },
+  "resources": {
+    "actors": [],
+    "items": [],
+    "flags": []
+  },
+  "variables": [
+    {
+      "id": "a_book",
+      "name": "书",
+      "binding": "item",
+      "gameId": "a_book",
+      "initial": false
+    },
+    {
+      "id": "a_snack",
+      "name": "零食",
+      "binding": "item",
+      "gameId": "a_snack",
+      "initial": false
+    },
+    {
+      "id": "a_clipper",
+      "name": "指甲钳",
+      "binding": "item",
+      "gameId": "a_clipper",
+      "initial": false
+    }
+  ],
+  "nextChoice": {
+    "group:b4d21b79-c7dd-42e0-96a3-169a69d76528": 5
+  },
+  "nextStage": 1,
+  "mainKey": "roof_talk_1_0_intro",
+  "graphs": [
+    {
+      "id": "follow",
+      "name": "后续",
+      "key": "roof_talk_1_2_followup"
+    },
+    {
+      "id": "book",
+      "name": "书",
+      "key": "roof_talk_1_1_book"
+    },
+    {
+      "id": "snack",
+      "name": "零食",
+      "key": "roof_talk_1_1_snack"
+    },
+    {
+      "id": "nail_clipper",
+      "name": "指甲钳",
+      "key": "roof_talk_1_1_nail_clipper"
+    }
+  ],
+  "graph": {
+    "id": "main",
+    "nodes": [
+      {
+        "id": "root",
+        "tag": "root",
+        "text": "对话开始"
+      },
+      {
+        "id": "c2d3c659-1dfa-410e-bd25-aa0f3331a77d",
+        "tag": "passage",
+        "text": "",
+        "rows": [
+          {
+            "id": "840c3ab3-3438-4b43-882a-f8e93431c60d",
+            "kind": "dialogue",
+            "text": "看看带了什么。",
+            "actor": ""
+          }
+        ]
+      },
+      {
+        "id": "b4d21b79-c7dd-42e0-96a3-169a69d76528",
+        "tag": "condition",
+        "text": "",
+        "optionOrder": [
+          "06c504a0-f2cf-4465-810f-66a05c967797",
+          "aec17926-d422-4473-9501-9eeec2321a82",
+          "5319cb30-538f-4fb6-a1bd-c431538095df",
+          "0fbc7716-f752-433c-b2e1-966116ec8a5e"
+        ]
+      },
+      {
+        "id": "06c504a0-f2cf-4465-810f-66a05c967797",
+        "tag": "option",
+        "text": "带了书",
+        "choiceId": 1,
+        "when": {
+          "mode": "all",
+          "terms": [
+            {
+              "ref": "a_book",
+              "value": true,
+              "op": "=="
+            }
+          ]
+        }
+      },
+      {
+        "id": "0fbc7716-f752-433c-b2e1-966116ec8a5e",
+        "tag": "option",
+        "text": "其他",
+        "choiceId": 2
+      },
+      {
+        "id": "aec17926-d422-4473-9501-9eeec2321a82",
+        "tag": "option",
+        "text": "带了零食",
+        "choiceId": 3,
+        "when": {
+          "mode": "all",
+          "terms": [
+            {
+              "ref": "a_snack",
+              "value": true,
+              "op": "=="
+            }
+          ]
+        }
+      },
+      {
+        "id": "5319cb30-538f-4fb6-a1bd-c431538095df",
+        "tag": "option",
+        "text": "带了指甲钳",
+        "choiceId": 4,
+        "when": {
+          "mode": "all",
+          "terms": [
+            {
+              "ref": "a_clipper",
+              "value": true,
+              "op": "=="
+            }
+          ]
+        }
+      },
+      {
+        "id": "e9755eca-b486-4d2f-b44f-69f456a765a9",
+        "tag": "root",
+        "text": "对话开始",
+        "actor": "",
+        "graphId": "follow"
+      },
+      {
+        "id": "c961294f-195c-4d9d-9242-1a1158e0db37",
+        "tag": "passage",
+        "text": "",
+        "rows": [
+          {
+            "id": "f9333417-6b75-4b70-9bd1-c3cb5633cdce",
+            "kind": "dialogue",
+            "text": "吹了一会儿风。",
+            "actor": ""
+          }
+        ],
+        "graphId": "follow"
+      },
+      {
+        "id": "3d4fe540-aa5a-4dc0-b07c-573969421f44",
+        "tag": "end",
+        "text": "",
+        "graphId": "follow"
+      },
+      {
+        "id": "15adb248-bfe8-45e2-b8f8-532da0acac95",
+        "tag": "root",
+        "text": "对话开始",
+        "actor": "",
+        "graphId": "book"
+      },
+      {
+        "id": "e7dca9d9-2800-4260-bfa2-983cc3b0b2c8",
+        "tag": "jump",
+        "text": "",
+        "gotoGraph": "book"
+      },
+      {
+        "id": "c30b8b7e-8be1-4414-a019-57245e65b635",
+        "tag": "passage",
+        "text": "",
+        "rows": [
+          {
+            "id": "c8ac21ae-c506-40a1-b608-489d96d2dd79",
+            "kind": "dialogue",
+            "text": "拿出书。",
+            "actor": ""
+          }
+        ],
+        "graphId": "book"
+      },
+      {
+        "id": "14c36b7a-6683-4109-8d18-ccecba7f708c",
+        "tag": "jump",
+        "text": "",
+        "graphId": "book",
+        "gotoGraph": "follow"
+      },
+      {
+        "id": "6a14dce4-832f-4be7-89fe-cc390215f8cf",
+        "tag": "root",
+        "text": "对话开始",
+        "actor": "",
+        "graphId": "snack"
+      },
+      {
+        "id": "be07d134-70e2-431e-bab9-69f3048206e4",
+        "tag": "jump",
+        "text": "",
+        "gotoGraph": "snack"
+      },
+      {
+        "id": "978e88bb-c801-412f-b34e-bf8a54b73497",
+        "tag": "passage",
+        "text": "",
+        "rows": [
+          {
+            "id": "8af79c77-9527-469b-91a4-31dc6e46b43b",
+            "kind": "dialogue",
+            "text": "拿出零食。",
+            "actor": ""
+          }
+        ],
+        "graphId": "snack"
+      },
+      {
+        "id": "179889a9-a6c5-4974-9c0d-6d67df58b130",
+        "tag": "jump",
+        "text": "",
+        "graphId": "snack",
+        "gotoGraph": "follow"
+      },
+      {
+        "id": "0369e0bb-bd17-4cc1-8411-ce216ce923d7",
+        "tag": "root",
+        "text": "对话开始",
+        "actor": "",
+        "graphId": "nail_clipper"
+      },
+      {
+        "id": "25eba648-4d83-4738-b14a-a8425e10013c",
+        "tag": "jump",
+        "text": "",
+        "gotoGraph": "nail_clipper"
+      },
+      {
+        "id": "343b00b6-cfe1-456a-a945-f5bbdf1c90d4",
+        "tag": "passage",
+        "text": "",
+        "rows": [
+          {
+            "id": "45b03d4e-7de9-416b-bab0-6f32b474d538",
+            "kind": "dialogue",
+            "text": "拿出指甲钳。",
+            "actor": ""
+          }
+        ],
+        "graphId": "nail_clipper"
+      },
+      {
+        "id": "688eb45c-fdbb-44d7-9a4b-3216524a457e",
+        "tag": "jump",
+        "text": "",
+        "graphId": "nail_clipper",
+        "gotoGraph": "follow"
+      },
+      {
+        "id": "db6eb04c-e61c-4871-be2e-b7c4de394866",
+        "tag": "jump",
+        "text": "",
+        "gotoGraph": "follow"
+      }
+    ],
+    "edges": [
+      {
+        "id": "7ae8719c-67f9-4a1d-8948-2893af3dd29d",
+        "sourceNodeId": "root",
+        "sourcePointId": "root-output",
+        "targetNodeId": "c2d3c659-1dfa-410e-bd25-aa0f3331a77d",
+        "targetPointId": "c2d3c659-1dfa-410e-bd25-aa0f3331a77d-input"
+      },
+      {
+        "id": "db308781-c5ba-4a1e-a71b-a7bdffe2c4b7",
+        "sourceNodeId": "c2d3c659-1dfa-410e-bd25-aa0f3331a77d",
+        "sourcePointId": "c2d3c659-1dfa-410e-bd25-aa0f3331a77d-output",
+        "targetNodeId": "b4d21b79-c7dd-42e0-96a3-169a69d76528",
+        "targetPointId": "b4d21b79-c7dd-42e0-96a3-169a69d76528-input"
+      },
+      {
+        "id": "e242fd03-c5ef-455f-9137-0334ca845f84",
+        "sourceNodeId": "b4d21b79-c7dd-42e0-96a3-169a69d76528",
+        "sourcePointId": "b4d21b79-c7dd-42e0-96a3-169a69d76528-output",
+        "targetNodeId": "06c504a0-f2cf-4465-810f-66a05c967797",
+        "targetPointId": "06c504a0-f2cf-4465-810f-66a05c967797-input"
+      },
+      {
+        "id": "88bf00fa-0955-4221-a10b-d6ae92cd007d",
+        "sourceNodeId": "b4d21b79-c7dd-42e0-96a3-169a69d76528",
+        "sourcePointId": "b4d21b79-c7dd-42e0-96a3-169a69d76528-output",
+        "targetNodeId": "0fbc7716-f752-433c-b2e1-966116ec8a5e",
+        "targetPointId": "0fbc7716-f752-433c-b2e1-966116ec8a5e-input"
+      },
+      {
+        "id": "8401d474-f928-4672-a2c7-d00db7ed9ebf",
+        "sourceNodeId": "b4d21b79-c7dd-42e0-96a3-169a69d76528",
+        "sourcePointId": "b4d21b79-c7dd-42e0-96a3-169a69d76528-output",
+        "targetNodeId": "aec17926-d422-4473-9501-9eeec2321a82",
+        "targetPointId": "aec17926-d422-4473-9501-9eeec2321a82-input"
+      },
+      {
+        "id": "1080f900-ddc8-485f-849e-4b4cd335d16f",
+        "sourceNodeId": "b4d21b79-c7dd-42e0-96a3-169a69d76528",
+        "sourcePointId": "b4d21b79-c7dd-42e0-96a3-169a69d76528-output",
+        "targetNodeId": "5319cb30-538f-4fb6-a1bd-c431538095df",
+        "targetPointId": "5319cb30-538f-4fb6-a1bd-c431538095df-input"
+      },
+      {
+        "id": "e33e90f5-c2e9-4d9a-8593-b03db3cd5fe2",
+        "sourceNodeId": "e9755eca-b486-4d2f-b44f-69f456a765a9",
+        "sourcePointId": "e9755eca-b486-4d2f-b44f-69f456a765a9-output",
+        "targetNodeId": "c961294f-195c-4d9d-9242-1a1158e0db37",
+        "targetPointId": "c961294f-195c-4d9d-9242-1a1158e0db37-input"
+      },
+      {
+        "id": "abf8fea0-e54e-48f3-9a5b-801646a29f68",
+        "sourceNodeId": "c961294f-195c-4d9d-9242-1a1158e0db37",
+        "sourcePointId": "c961294f-195c-4d9d-9242-1a1158e0db37-output",
+        "targetNodeId": "3d4fe540-aa5a-4dc0-b07c-573969421f44",
+        "targetPointId": "3d4fe540-aa5a-4dc0-b07c-573969421f44-input"
+      },
+      {
+        "id": "48238d05-7932-47e7-aabb-58054acede3f",
+        "sourceNodeId": "06c504a0-f2cf-4465-810f-66a05c967797",
+        "sourcePointId": "06c504a0-f2cf-4465-810f-66a05c967797-output",
+        "targetNodeId": "e7dca9d9-2800-4260-bfa2-983cc3b0b2c8",
+        "targetPointId": "e7dca9d9-2800-4260-bfa2-983cc3b0b2c8-input"
+      },
+      {
+        "id": "7541bdf5-a015-42d3-ac6b-6c85b8bca89e",
+        "sourceNodeId": "15adb248-bfe8-45e2-b8f8-532da0acac95",
+        "sourcePointId": "15adb248-bfe8-45e2-b8f8-532da0acac95-output",
+        "targetNodeId": "c30b8b7e-8be1-4414-a019-57245e65b635",
+        "targetPointId": "c30b8b7e-8be1-4414-a019-57245e65b635-input"
+      },
+      {
+        "id": "bb7261e5-cc3f-4be2-82aa-d66e313f6ce2",
+        "sourceNodeId": "c30b8b7e-8be1-4414-a019-57245e65b635",
+        "sourcePointId": "c30b8b7e-8be1-4414-a019-57245e65b635-output",
+        "targetNodeId": "14c36b7a-6683-4109-8d18-ccecba7f708c",
+        "targetPointId": "14c36b7a-6683-4109-8d18-ccecba7f708c-input"
+      },
+      {
+        "id": "f5b407d7-1684-47af-a12e-975d2424e7ba",
+        "sourceNodeId": "aec17926-d422-4473-9501-9eeec2321a82",
+        "sourcePointId": "aec17926-d422-4473-9501-9eeec2321a82-output",
+        "targetNodeId": "be07d134-70e2-431e-bab9-69f3048206e4",
+        "targetPointId": "be07d134-70e2-431e-bab9-69f3048206e4-input"
+      },
+      {
+        "id": "d5101509-69d9-4c85-a45f-ca33ec37ecba",
+        "sourceNodeId": "6a14dce4-832f-4be7-89fe-cc390215f8cf",
+        "sourcePointId": "6a14dce4-832f-4be7-89fe-cc390215f8cf-output",
+        "targetNodeId": "978e88bb-c801-412f-b34e-bf8a54b73497",
+        "targetPointId": "978e88bb-c801-412f-b34e-bf8a54b73497-input"
+      },
+      {
+        "id": "33135699-06e9-4e5c-a099-76e06b80febb",
+        "sourceNodeId": "978e88bb-c801-412f-b34e-bf8a54b73497",
+        "sourcePointId": "978e88bb-c801-412f-b34e-bf8a54b73497-output",
+        "targetNodeId": "179889a9-a6c5-4974-9c0d-6d67df58b130",
+        "targetPointId": "179889a9-a6c5-4974-9c0d-6d67df58b130-input"
+      },
+      {
+        "id": "e39ee4d2-9a27-4679-96c4-00a155047708",
+        "sourceNodeId": "5319cb30-538f-4fb6-a1bd-c431538095df",
+        "sourcePointId": "5319cb30-538f-4fb6-a1bd-c431538095df-output",
+        "targetNodeId": "25eba648-4d83-4738-b14a-a8425e10013c",
+        "targetPointId": "25eba648-4d83-4738-b14a-a8425e10013c-input"
+      },
+      {
+        "id": "d83d28ac-764b-4aa6-a7e0-98fdf0f988a8",
+        "sourceNodeId": "0369e0bb-bd17-4cc1-8411-ce216ce923d7",
+        "sourcePointId": "0369e0bb-bd17-4cc1-8411-ce216ce923d7-output",
+        "targetNodeId": "343b00b6-cfe1-456a-a945-f5bbdf1c90d4",
+        "targetPointId": "343b00b6-cfe1-456a-a945-f5bbdf1c90d4-input"
+      },
+      {
+        "id": "abbcb3ff-ed5b-4422-8d4a-e3a68a7eabe0",
+        "sourceNodeId": "343b00b6-cfe1-456a-a945-f5bbdf1c90d4",
+        "sourcePointId": "343b00b6-cfe1-456a-a945-f5bbdf1c90d4-output",
+        "targetNodeId": "688eb45c-fdbb-44d7-9a4b-3216524a457e",
+        "targetPointId": "688eb45c-fdbb-44d7-9a4b-3216524a457e-input"
+      },
+      {
+        "id": "f95400d0-0825-4aa9-acf8-97f59ba97990",
+        "sourceNodeId": "0fbc7716-f752-433c-b2e1-966116ec8a5e",
+        "sourcePointId": "0fbc7716-f752-433c-b2e1-966116ec8a5e-output",
+        "targetNodeId": "db6eb04c-e61c-4871-be2e-b7c4de394866",
+        "targetPointId": "db6eb04c-e61c-4871-be2e-b7c4de394866-input"
+      }
+    ],
+    "metadata": {}
+  },
+  "layout": {
+    "nodes": [
+      {
+        "id": "root",
+        "position": {
+          "x": 400,
+          "y": 88
+        },
+        "size": {
+          "width": 180,
+          "height": 80
+        },
+        "connectionPoints": [
+          {
+            "id": "root-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -40
+            }
+          },
+          {
+            "id": "root-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 40
+            }
+          }
+        ],
+        "backgroundColor": "#E0E0E0"
+      },
+      {
+        "id": "c2d3c659-1dfa-410e-bd25-aa0f3331a77d",
+        "position": {
+          "x": 400,
+          "y": 250
+        },
+        "size": {
+          "width": 344,
+          "height": 100
+        },
+        "connectionPoints": [
+          {
+            "id": "c2d3c659-1dfa-410e-bd25-aa0f3331a77d-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -50
+            }
+          },
+          {
+            "id": "c2d3c659-1dfa-410e-bd25-aa0f3331a77d-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 50
+            }
+          }
+        ],
+        "backgroundColor": "#E3F2FD"
+      },
+      {
+        "id": "b4d21b79-c7dd-42e0-96a3-169a69d76528",
+        "position": {
+          "x": 400,
+          "y": 476
+        },
+        "size": {
+          "width": 344,
+          "height": 100
+        },
+        "connectionPoints": [
+          {
+            "id": "b4d21b79-c7dd-42e0-96a3-169a69d76528-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -50
+            }
+          },
+          {
+            "id": "b4d21b79-c7dd-42e0-96a3-169a69d76528-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 50
+            }
+          }
+        ],
+        "backgroundColor": "#e3f6ef"
+      },
+      {
+        "id": "06c504a0-f2cf-4465-810f-66a05c967797",
+        "position": {
+          "x": 400,
+          "y": 350
+        },
+        "size": {
+          "width": 344,
+          "height": 100
+        },
+        "connectionPoints": [
+          {
+            "id": "06c504a0-f2cf-4465-810f-66a05c967797-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -50
+            }
+          },
+          {
+            "id": "06c504a0-f2cf-4465-810f-66a05c967797-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 50
+            }
+          }
+        ],
+        "backgroundColor": "#E8F5E9"
+      },
+      {
+        "id": "0fbc7716-f752-433c-b2e1-966116ec8a5e",
+        "position": {
+          "x": 400,
+          "y": 350
+        },
+        "size": {
+          "width": 344,
+          "height": 100
+        },
+        "connectionPoints": [
+          {
+            "id": "0fbc7716-f752-433c-b2e1-966116ec8a5e-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -50
+            }
+          },
+          {
+            "id": "0fbc7716-f752-433c-b2e1-966116ec8a5e-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 50
+            }
+          }
+        ],
+        "backgroundColor": "#E8F5E9"
+      },
+      {
+        "id": "aec17926-d422-4473-9501-9eeec2321a82",
+        "position": {
+          "x": 400,
+          "y": 350
+        },
+        "size": {
+          "width": 344,
+          "height": 100
+        },
+        "connectionPoints": [
+          {
+            "id": "aec17926-d422-4473-9501-9eeec2321a82-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -50
+            }
+          },
+          {
+            "id": "aec17926-d422-4473-9501-9eeec2321a82-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 50
+            }
+          }
+        ],
+        "backgroundColor": "#E8F5E9"
+      },
+      {
+        "id": "5319cb30-538f-4fb6-a1bd-c431538095df",
+        "position": {
+          "x": 400,
+          "y": 350
+        },
+        "size": {
+          "width": 344,
+          "height": 100
+        },
+        "connectionPoints": [
+          {
+            "id": "5319cb30-538f-4fb6-a1bd-c431538095df-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -50
+            }
+          },
+          {
+            "id": "5319cb30-538f-4fb6-a1bd-c431538095df-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 50
+            }
+          }
+        ],
+        "backgroundColor": "#E8F5E9"
+      },
+      {
+        "id": "e9755eca-b486-4d2f-b44f-69f456a765a9",
+        "position": {
+          "x": 400,
+          "y": 88
+        },
+        "size": {
+          "width": 180,
+          "height": 80
+        },
+        "connectionPoints": [
+          {
+            "id": "e9755eca-b486-4d2f-b44f-69f456a765a9-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -40
+            }
+          },
+          {
+            "id": "e9755eca-b486-4d2f-b44f-69f456a765a9-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 40
+            }
+          }
+        ],
+        "backgroundColor": "#E0E0E0"
+      },
+      {
+        "id": "c961294f-195c-4d9d-9242-1a1158e0db37",
+        "position": {
+          "x": 400,
+          "y": 250
+        },
+        "size": {
+          "width": 344,
+          "height": 100
+        },
+        "connectionPoints": [
+          {
+            "id": "c961294f-195c-4d9d-9242-1a1158e0db37-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -50
+            }
+          },
+          {
+            "id": "c961294f-195c-4d9d-9242-1a1158e0db37-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 50
+            }
+          }
+        ],
+        "backgroundColor": "#E3F2FD"
+      },
+      {
+        "id": "3d4fe540-aa5a-4dc0-b07c-573969421f44",
+        "position": {
+          "x": 400,
+          "y": 476
+        },
+        "size": {
+          "width": 172,
+          "height": 100
+        },
+        "connectionPoints": [
+          {
+            "id": "3d4fe540-aa5a-4dc0-b07c-573969421f44-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -50
+            }
+          },
+          {
+            "id": "3d4fe540-aa5a-4dc0-b07c-573969421f44-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 50
+            }
+          }
+        ],
+        "backgroundColor": "#ffeded"
+      },
+      {
+        "id": "15adb248-bfe8-45e2-b8f8-532da0acac95",
+        "position": {
+          "x": 400,
+          "y": 88
+        },
+        "size": {
+          "width": 180,
+          "height": 80
+        },
+        "connectionPoints": [
+          {
+            "id": "15adb248-bfe8-45e2-b8f8-532da0acac95-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -40
+            }
+          },
+          {
+            "id": "15adb248-bfe8-45e2-b8f8-532da0acac95-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 40
+            }
+          }
+        ],
+        "backgroundColor": "#E0E0E0"
+      },
+      {
+        "id": "e7dca9d9-2800-4260-bfa2-983cc3b0b2c8",
+        "position": {
+          "x": -215,
+          "y": 842
+        },
+        "size": {
+          "width": 344,
+          "height": 100
+        },
+        "connectionPoints": [
+          {
+            "id": "e7dca9d9-2800-4260-bfa2-983cc3b0b2c8-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -50
+            }
+          },
+          {
+            "id": "e7dca9d9-2800-4260-bfa2-983cc3b0b2c8-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 50
+            }
+          }
+        ],
+        "backgroundColor": "#f0ecff"
+      },
+      {
+        "id": "c30b8b7e-8be1-4414-a019-57245e65b635",
+        "position": {
+          "x": 400,
+          "y": 250
+        },
+        "size": {
+          "width": 344,
+          "height": 100
+        },
+        "connectionPoints": [
+          {
+            "id": "c30b8b7e-8be1-4414-a019-57245e65b635-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -50
+            }
+          },
+          {
+            "id": "c30b8b7e-8be1-4414-a019-57245e65b635-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 50
+            }
+          }
+        ],
+        "backgroundColor": "#E3F2FD"
+      },
+      {
+        "id": "14c36b7a-6683-4109-8d18-ccecba7f708c",
+        "position": {
+          "x": 400,
+          "y": 476
+        },
+        "size": {
+          "width": 344,
+          "height": 100
+        },
+        "connectionPoints": [
+          {
+            "id": "14c36b7a-6683-4109-8d18-ccecba7f708c-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -50
+            }
+          },
+          {
+            "id": "14c36b7a-6683-4109-8d18-ccecba7f708c-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 50
+            }
+          }
+        ],
+        "backgroundColor": "#f0ecff"
+      },
+      {
+        "id": "6a14dce4-832f-4be7-89fe-cc390215f8cf",
+        "position": {
+          "x": 400,
+          "y": 88
+        },
+        "size": {
+          "width": 180,
+          "height": 80
+        },
+        "connectionPoints": [
+          {
+            "id": "6a14dce4-832f-4be7-89fe-cc390215f8cf-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -40
+            }
+          },
+          {
+            "id": "6a14dce4-832f-4be7-89fe-cc390215f8cf-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 40
+            }
+          }
+        ],
+        "backgroundColor": "#E0E0E0"
+      },
+      {
+        "id": "be07d134-70e2-431e-bab9-69f3048206e4",
+        "position": {
+          "x": 195,
+          "y": 842
+        },
+        "size": {
+          "width": 344,
+          "height": 100
+        },
+        "connectionPoints": [
+          {
+            "id": "be07d134-70e2-431e-bab9-69f3048206e4-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -50
+            }
+          },
+          {
+            "id": "be07d134-70e2-431e-bab9-69f3048206e4-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 50
+            }
+          }
+        ],
+        "backgroundColor": "#f0ecff"
+      },
+      {
+        "id": "978e88bb-c801-412f-b34e-bf8a54b73497",
+        "position": {
+          "x": 400,
+          "y": 250
+        },
+        "size": {
+          "width": 344,
+          "height": 100
+        },
+        "connectionPoints": [
+          {
+            "id": "978e88bb-c801-412f-b34e-bf8a54b73497-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -50
+            }
+          },
+          {
+            "id": "978e88bb-c801-412f-b34e-bf8a54b73497-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 50
+            }
+          }
+        ],
+        "backgroundColor": "#E3F2FD"
+      },
+      {
+        "id": "179889a9-a6c5-4974-9c0d-6d67df58b130",
+        "position": {
+          "x": 400,
+          "y": 476
+        },
+        "size": {
+          "width": 344,
+          "height": 100
+        },
+        "connectionPoints": [
+          {
+            "id": "179889a9-a6c5-4974-9c0d-6d67df58b130-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -50
+            }
+          },
+          {
+            "id": "179889a9-a6c5-4974-9c0d-6d67df58b130-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 50
+            }
+          }
+        ],
+        "backgroundColor": "#f0ecff"
+      },
+      {
+        "id": "0369e0bb-bd17-4cc1-8411-ce216ce923d7",
+        "position": {
+          "x": 400,
+          "y": 88
+        },
+        "size": {
+          "width": 180,
+          "height": 80
+        },
+        "connectionPoints": [
+          {
+            "id": "0369e0bb-bd17-4cc1-8411-ce216ce923d7-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -40
+            }
+          },
+          {
+            "id": "0369e0bb-bd17-4cc1-8411-ce216ce923d7-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 40
+            }
+          }
+        ],
+        "backgroundColor": "#E0E0E0"
+      },
+      {
+        "id": "25eba648-4d83-4738-b14a-a8425e10013c",
+        "position": {
+          "x": 605,
+          "y": 842
+        },
+        "size": {
+          "width": 344,
+          "height": 100
+        },
+        "connectionPoints": [
+          {
+            "id": "25eba648-4d83-4738-b14a-a8425e10013c-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -50
+            }
+          },
+          {
+            "id": "25eba648-4d83-4738-b14a-a8425e10013c-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 50
+            }
+          }
+        ],
+        "backgroundColor": "#f0ecff"
+      },
+      {
+        "id": "343b00b6-cfe1-456a-a945-f5bbdf1c90d4",
+        "position": {
+          "x": 400,
+          "y": 250
+        },
+        "size": {
+          "width": 344,
+          "height": 100
+        },
+        "connectionPoints": [
+          {
+            "id": "343b00b6-cfe1-456a-a945-f5bbdf1c90d4-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -50
+            }
+          },
+          {
+            "id": "343b00b6-cfe1-456a-a945-f5bbdf1c90d4-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 50
+            }
+          }
+        ],
+        "backgroundColor": "#E3F2FD"
+      },
+      {
+        "id": "688eb45c-fdbb-44d7-9a4b-3216524a457e",
+        "position": {
+          "x": 400,
+          "y": 476
+        },
+        "size": {
+          "width": 344,
+          "height": 100
+        },
+        "connectionPoints": [
+          {
+            "id": "688eb45c-fdbb-44d7-9a4b-3216524a457e-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -50
+            }
+          },
+          {
+            "id": "688eb45c-fdbb-44d7-9a4b-3216524a457e-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 50
+            }
+          }
+        ],
+        "backgroundColor": "#f0ecff"
+      },
+      {
+        "id": "db6eb04c-e61c-4871-be2e-b7c4de394866",
+        "position": {
+          "x": 1015,
+          "y": 842
+        },
+        "size": {
+          "width": 344,
+          "height": 100
+        },
+        "connectionPoints": [
+          {
+            "id": "db6eb04c-e61c-4871-be2e-b7c4de394866-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -50
+            }
+          },
+          {
+            "id": "db6eb04c-e61c-4871-be2e-b7c4de394866-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 50
+            }
+          }
+        ],
+        "backgroundColor": "#f0ecff"
+      }
+    ],
+    "edges": [
+      {
+        "id": "7ae8719c-67f9-4a1d-8948-2893af3dd29d"
+      },
+      {
+        "id": "db308781-c5ba-4a1e-a71b-a7bdffe2c4b7"
+      },
+      {
+        "id": "e242fd03-c5ef-455f-9137-0334ca845f84"
+      },
+      {
+        "id": "88bf00fa-0955-4221-a10b-d6ae92cd007d"
+      },
+      {
+        "id": "8401d474-f928-4672-a2c7-d00db7ed9ebf"
+      },
+      {
+        "id": "1080f900-ddc8-485f-849e-4b4cd335d16f"
+      },
+      {
+        "id": "e33e90f5-c2e9-4d9a-8593-b03db3cd5fe2"
+      },
+      {
+        "id": "abf8fea0-e54e-48f3-9a5b-801646a29f68"
+      },
+      {
+        "id": "48238d05-7932-47e7-aabb-58054acede3f"
+      },
+      {
+        "id": "7541bdf5-a015-42d3-ac6b-6c85b8bca89e"
+      },
+      {
+        "id": "bb7261e5-cc3f-4be2-82aa-d66e313f6ce2"
+      },
+      {
+        "id": "f5b407d7-1684-47af-a12e-975d2424e7ba"
+      },
+      {
+        "id": "d5101509-69d9-4c85-a45f-ca33ec37ecba"
+      },
+      {
+        "id": "33135699-06e9-4e5c-a099-76e06b80febb"
+      },
+      {
+        "id": "e39ee4d2-9a27-4679-96c4-00a155047708"
+      },
+      {
+        "id": "d83d28ac-764b-4aa6-a7e0-98fdf0f988a8"
+      },
+      {
+        "id": "abbcb3ff-ed5b-4422-8d4a-e3a68a7eabe0"
+      },
+      {
+        "id": "f95400d0-0825-4aa9-acf8-97f59ba97990"
+      }
+    ],
+    "viewState": {
+      "x": 12,
+      "y": 10,
+      "scale": 0.8
+    }
+  }
+}

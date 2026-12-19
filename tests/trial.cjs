@@ -1,21 +1,21 @@
-// Run the packaged build with two fresh Windows profiles. Only native pickers are stubbed.
+// Run the packaged build with fresh Windows profiles. Only native pickers are stubbed.
 const { _electron } = require('playwright-core');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'Plot M3 '));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'Plot M4 '));
 const exe = process.argv[2] ? path.resolve(process.argv[2]) : path.join(dir, 'PlotEditor', 'PlotEditor.exe');
 if (!process.argv[2]) {
-  execFileSync('tar', ['-xf', 'release/m3/PlotEditor-M3-win-x64.zip', '-C', dir]);
+  execFileSync('tar', ['-xf', 'release/m4/PlotEditor-M4-win-x64.zip', '-C', dir]);
   assert.ok(fs.existsSync(path.join(dir, 'PlotEditor', '天台改稿.plot.json')));
 }
 const shared = path.join(dir, '天台第五次交谈.plot.json');
 const copy = path.join(dir, '开发者修订版.plot.json');
 const errors = [];
 const button = (loc, name) => loc.getByRole('button', { name, exact: true });
-async function run(profile, task) {
+async function run(profile, task, source = shared) {
   const user = path.join(dir, profile);
   fs.mkdirSync(user);
   const env = { ...process.env, APPDATA: user, LOCALAPPDATA: user };
@@ -47,7 +47,7 @@ async function run(profile, task) {
         dialog.showMessageBoxSync = () => 1;
         return app.isPackaged;
       },
-      { dir, shared, save: profile === '编剧' ? shared : copy }
+      { dir, shared: source, save: profile === '编剧' ? shared : copy }
     );
     assert.ok(packaged);
     await page.locator('.top').waitFor();
@@ -117,23 +117,23 @@ async function developer(p) {
   const click = async (name) => button(panel, name).click();
   await click('下一句');
   await click('下一句');
-  await panel.getByText('这里章桐转身看向何云销').waitFor();
+  await panel.getByText('这里章桐转身看向何云销', { exact: true }).waitFor();
   await p.locator('.story-card.active .stage.current').waitFor();
   await p.screenshot({ path: '.cache/rehearsal.png' });
   await click('继续');
   await click('下一句');
   await panel.locator('.preview-option').first().click();
-  await panel.getByText('等风停了再说吧。').waitFor();
+  await panel.getByText('等风停了再说吧。', { exact: true }).waitFor();
   await click('上一步');
   await panel.locator('.preview-option').last().click();
-  await panel.getByText('风太大了。').waitFor();
+  await panel.getByText('风太大了。', { exact: true }).waitFor();
   await click('下一句');
-  await panel.getByText('剧情结束').waitFor();
+  await panel.getByText('剧情结束', { exact: true }).waitFor();
   await panel.getByTitle('重新开始').click();
   await panel.getByRole('checkbox').check();
   await click('下一句');
   await click('下一句');
-  await panel.getByText('为什么突然问这个？').waitFor();
+  await panel.getByText('为什么突然问这个？', { exact: true }).waitFor();
   await p.getByTitle('退出预演').click();
   await p.getByTitle('更多导出与恢复').click();
   await button(p, '导出游戏文件').click();
@@ -182,8 +182,34 @@ async function developer(p) {
   assert.equal(JSON.parse(raw).event.name, '');
   await run('开发者', developer);
   assert.equal(fs.readFileSync(shared, 'utf8'), raw);
+  const topicSource = process.argv[2]
+    ? path.resolve('tests/fixtures/天台话题.plot.json')
+    : path.join(dir, 'PlotEditor', '天台话题.plot.json');
+  await run(
+    '多图验证',
+    async (p) => {
+      await button(p.locator('.top'), '打开').click();
+      await p.getByText('天台话题.plot.json', { exact: true }).waitFor();
+      await button(p.locator('.tools'), '预演').click();
+      const panel = p.locator('.rehearsal');
+      await button(panel, '下一句').click();
+      assert.equal(await panel.locator('.preview-option').count(), 3);
+      await p.getByTitle('退出预演').click();
+      await p.getByTitle('更多导出与恢复').click();
+      await button(p, '导出游戏文件').click();
+      await button(p, '保存游戏文件').click();
+      await p.locator('.success').waitFor();
+      const event = path.join(dir, 'roof_talk_2');
+      assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(event, 'roof.json'), 'utf8'))), [
+        'roof_talk_2_intro',
+        'roof_talk_2_content',
+      ]);
+      assert.match(fs.readFileSync(path.join(event, 'roof_talk_2.gd'), 'utf8'), /set_choice_judges/);
+    },
+    topicSource
+  );
   console.log(
-    'Packaged app: two clean profiles, one source, revision, preview, both paths, source links, JSON/GD and ZIP OK'
+    'Packaged app: multi-key export, three clean profiles, one source, revision, preview, both paths, source links, JSON/GD and ZIP OK'
   );
   fs.rmSync(dir, { recursive: true, force: true });
 })().catch((e) => {

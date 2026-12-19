@@ -5,6 +5,9 @@ import { height, topLeft, width, wrap, rowHeight, optionHeight, makeRoom, routeE
 const esc = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const palette = {
+  condition: '#018765',
+  action: '#6645bd',
+  present: '#b26013',
   root: '#00886d',
   passage: '#5148af',
   choiceFlag: '#a5600a',
@@ -76,22 +79,23 @@ export function picture(chart: Flowchart) {
       const b = { x: dest.position.x, y: topLeft(dest).y - 4 };
       const color = /^#[0-9a-f]{3,8}$/i.test(e.color ?? '') ? e.color : '#858eac';
       const d =
-        routeEdge(g, e.sourceNodeId, a, b)?.d ?? 'M ' +
-            a.x +
-            ' ' +
-            a.y +
-            ' C ' +
-            (a.x + (a.side ? 80 : 0)) +
-            ' ' +
-            (a.y + (a.side ? 0 : 58)) +
-            ' ' +
-            b.x +
-            ' ' +
-            (b.y - 58) +
-            ' ' +
-            b.x +
-            ' ' +
-            b.y;
+        routeEdge(g, e.sourceNodeId, a, b)?.d ??
+        'M ' +
+          a.x +
+          ' ' +
+          a.y +
+          ' C ' +
+          (a.x + (a.side ? 80 : 0)) +
+          ' ' +
+          (a.y + (a.side ? 0 : 58)) +
+          ' ' +
+          b.x +
+          ' ' +
+          (b.y - 58) +
+          ' ' +
+          b.x +
+          ' ' +
+          b.y;
       return '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2" marker-end="url(#tip)"/>';
     })
     .join('');
