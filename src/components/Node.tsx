@@ -19,7 +19,7 @@ interface NodeComponentProps {
   connectingFrom: { nodeId: string; pointId: string } | null;
   canvasTransform?: { x: number; y: number; scale: number };
   canvasRef?: React.RefObject<HTMLDivElement>;
-  onInteractionStart?: (type: 'move' | 'resize') => void;
+  onInteractionStart?: (type: 'move' | 'resize' | 'text') => void;
   onInteractionEnd?: () => void;
 }
 
@@ -53,7 +53,7 @@ export const NodeComponent: React.FC<NodeComponentProps> = ({
     nodePos: { x: 0, y: 0 },
   });
   const [isEditing, setIsEditing] = useState(false);
-  const [editText, setEditText] = useState(node.text);
+  const original = React.useRef(node);
   const displayText = getNodeDisplayText(node);
 
   const handleMouseDown = useCallback(
@@ -96,53 +96,39 @@ export const NodeComponent: React.FC<NodeComponentProps> = ({
         }
       }
     },
-    [node.position, node.size, onSelect]
-  );
-
-  const handleMouseMove = useCallback(
-    (e: React.MouseEvent) => {
-      // Node movement and resizing are handled by global mouse events in useEffect
-      // This handler is kept for potential future use but doesn't handle dragging/resizing
-      // to avoid coordinate conversion issues
-    },
-    []
+    [node.position, node.size, onSelect, canvasTransform, canvasRef, onInteractionStart]
   );
 
   const handleMouseUp = useCallback(() => {
     setIsDragging(false);
     setIsResizing(false);
     setResizeHandle(null);
-  }, []);
+    if (isDragging || isResizing) onInteractionEnd?.();
+  }, [isDragging, isResizing, onInteractionEnd]);
 
   const handleDoubleClick = useCallback(
     (e: React.MouseEvent) => {
       e.stopPropagation();
       if (node.tag === 'choiceFlag' || node.tag === 'root') return;
       setIsEditing(true);
-      setEditText(node.text);
+      original.current = node;
+      onInteractionStart?.('text');
     },
-    [node.tag, node.text]
+    [node, onInteractionStart]
   );
 
   const handleTextChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setEditText(e.target.value);
-  }, []);
+    onUpdate({ text: e.target.value });
+  }, [onUpdate]);
 
   const handleTextBlur = useCallback(() => {
     setIsEditing(false);
-    if (editText !== node.text) {
-      // Update text first
-      const updatedNode = { ...node, text: editText };
-      // Auto-adjust height based on new text
-      const adjustedNode = autoAdjustNodeHeight(updatedNode);
-      // Send update with both text and potentially adjusted size
-      onUpdate({
-        text: editText,
-        size: adjustedNode.size,
-        connectionPoints: adjustedNode.connectionPoints,
-      });
+    if (node.text !== original.current.text) {
+      const adjusted = autoAdjustNodeHeight(node);
+      if (adjusted !== node) onUpdate({ size: adjusted.size, connectionPoints: adjusted.connectionPoints });
     }
-  }, [editText, node, onUpdate]);
+    onInteractionEnd?.();
+  }, [node, onUpdate, onInteractionEnd]);
 
 
   const handleConnectionPointClick = useCallback(
@@ -290,7 +276,6 @@ export const NodeComponent: React.FC<NodeComponentProps> = ({
           : '0 2px 4px rgba(0, 0, 0, 0.1)',
       }}
       onMouseDown={handleMouseDown}
-      onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
       onDoubleClick={handleDoubleClick}
     >
@@ -428,15 +413,18 @@ export const NodeComponent: React.FC<NodeComponentProps> = ({
       >
         {isEditing ? (
           <textarea
-            value={editText}
+            onMouseDown={e => e.stopPropagation()}
+            value={node.text}
             onChange={handleTextChange}
             onBlur={handleTextBlur}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
                 e.currentTarget.blur();
               } else if (e.key === 'Escape') {
-                setEditText(node.text);
+                onUpdate({ text: original.current.text });
+                onInteractionEnd?.();
                 setIsEditing(false);
               }
             }}

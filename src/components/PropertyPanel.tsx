@@ -7,7 +7,11 @@ import { Node, Edge, NodeTag } from '../models/types';
 import { NODE_TAGS, NODE_TAGS_SELECTABLE, getTagColor } from '../models/nodeTag';
 import { autoAdjustNodeHeight } from '../models/flowchart';
 
+import type { PlotHeader } from '../domain/document';
+
 interface PropertyPanelProps {
+  plot: PlotHeader;
+  onPlotChange: (header: PlotHeader) => void;
   node: Node | null;
   edge: Edge | null;
   onNodeUpdate: (nodeId: string, updates: Partial<Node>) => void;
@@ -17,6 +21,7 @@ interface PropertyPanelProps {
 }
 
 export const PropertyPanel: React.FC<PropertyPanelProps> = ({
+  plot, onPlotChange,
   node,
   edge,
   onNodeUpdate,
@@ -375,6 +380,8 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({
 
         <div style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid #eee' }}>
           <div style={{ fontSize: '12px', color: '#666' }}>
+            {node.stageId && <div>演出编号 · {node.stageId}</div>}
+            {node.choiceId && <div>选项编号 · {node.choiceId}</div>}
             <div>节点 ID: {node.id}</div>
             <div style={{ marginTop: '4px' }}>Tag: {NODE_TAGS.find((t) => t.tag === node.tag)?.label || node.tag}</div>
             <div style={{ marginTop: '4px' }}>
@@ -386,15 +393,21 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({
     );
   }
 
-  // Default empty state
   return (
-    <div style={{ padding: '14px' }}>
-      <div className="panelHeader" style={{ margin: '-14px -14px 12px -14px' }}>
-        <span>属性</span>
-        <span />
-      </div>
-      <h3 style={{ marginTop: 0, color: 'var(--vscode-fg)' }}>属性</h3>
-      <p style={{ color: 'var(--vscode-fg-muted)' }}>选择一个节点或连接以编辑其属性</p>
-    </div>
+    <section className="plot-details">
+      <div className="panelHeader">流程图信息</div>
+      <label>剧本名称
+        <input value={plot.title} onChange={e => onPlotChange({ ...plot, title: e.target.value })} />
+      </label>
+      <label>地图 ID
+        <input placeholder="可稍后填写，如 roof" value={plot.event.map}
+          onChange={e => onPlotChange({ ...plot, event: { ...plot.event, map: e.target.value } })} />
+      </label>
+      <label>事件 ID
+        <input placeholder="可稍后填写，如 roof_talk_5" value={plot.event.name}
+          onChange={e => onPlotChange({ ...plot, event: { ...plot.event, name: e.target.value } })} />
+      </label>
+      <p>选中节点或连线即可修改属性。交给他人继续编辑时，选择「导出可编辑流程图」。</p>
+    </section>
   );
 };

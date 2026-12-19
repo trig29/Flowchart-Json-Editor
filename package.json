@@ -15,7 +15,12 @@
     "dist": "npm run build && npm run clean:release && electron-builder",
     "dist:alt": "npm run build && electron-builder -c.directories.output=release-alt",
     "start": "electron .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit && tsc -p tsconfig.tests.json",
+    "test": "tsx --test tests/*.test.ts",
+    "test:ui": "npm run build && tsx tests/ui.ts",
+    "lab": "vite --open /lab/",
+    "test:desktop": "npm run build && electron tests/desktop.cjs"
   },
   "keywords": [
     "electron",
@@ -26,16 +31,19 @@
   "author": "",
   "license": "MIT",
   "devDependencies": {
-    "@types/node": "^20.10.0",
     "@types/archiver": "^6.0.3",
+    "@types/node": "^20.10.0",
     "@types/react": "^18.2.43",
     "@types/react-dom": "^18.2.17",
     "@vitejs/plugin-react": "^4.2.1",
+    "@xyflow/react": "^12.12.1",
     "concurrently": "^8.2.2",
     "cross-env": "^7.0.3",
     "electron": "^28.0.0",
     "electron-builder": "^25.1.8",
+    "playwright-core": "^1.51.1",
     "rimraf": "^6.0.1",
+    "tsx": "^4.23.16",
     "typescript": "^5.3.3",
     "vite": "^5.0.8",
     "wait-on": "^7.2.0"
@@ -71,6 +79,7 @@
     "archiver": "^7.0.1",
     "archiver-utils": "^5.0.2",
     "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "react-dom": "^18.2.0",
+    "zod": "^3.25.76"
   }
 }

@@ -1,0 +1,455 @@
+{
+  "format": "plot-editor",
+  "schemaVersion": 2,
+  "documentId": "demo-roof",
+  "title": "天台第五次交谈",
+  "event": {
+    "map": "roof",
+    "name": "roof_talk_5",
+    "entry": "main"
+  },
+  "resources": {
+    "actors": [
+      {
+        "id": "he",
+        "name": "何云销"
+      },
+      {
+        "id": "zhang",
+        "name": "章桐"
+      }
+    ],
+    "items": [],
+    "flags": []
+  },
+  "variables": [],
+  "nextChoice": {
+    "group:answer": 3
+  },
+  "nextStage": 13,
+  "graph": {
+    "id": "main",
+    "nodes": [
+      {
+        "id": "root",
+        "tag": "root",
+        "text": "对话开始"
+      },
+      {
+        "id": "q",
+        "tag": "dialogue",
+        "text": "你有没有想过离开这里？",
+        "actor": "何云销"
+      },
+      {
+        "id": "wait",
+        "tag": "dialogue",
+        "text": "……",
+        "actor": "章桐"
+      },
+      {
+        "id": "turn",
+        "tag": "stage",
+        "text": "这里章桐转身看向何云销",
+        "stageId": "S012"
+      },
+      {
+        "id": "answer",
+        "tag": "dialogue",
+        "text": "为什么突然问这个？",
+        "actor": "章桐",
+        "optionOrder": [
+          "a",
+          "b"
+        ]
+      },
+      {
+        "id": "a",
+        "tag": "option",
+        "text": "我只是好奇。",
+        "choiceId": 1
+      },
+      {
+        "id": "b",
+        "tag": "option",
+        "text": "我想听听你的想法。",
+        "choiceId": 2
+      },
+      {
+        "id": "left",
+        "tag": "dialogue",
+        "text": "风太大了。",
+        "actor": "何云销"
+      },
+      {
+        "id": "right",
+        "tag": "dialogue",
+        "text": "等风停了再说吧。",
+        "actor": "何云销"
+      }
+    ],
+    "edges": [
+      {
+        "id": "e0",
+        "sourceNodeId": "root",
+        "sourcePointId": "root-output",
+        "targetNodeId": "q",
+        "targetPointId": "q-input"
+      },
+      {
+        "id": "e1",
+        "sourceNodeId": "q",
+        "sourcePointId": "q-output",
+        "targetNodeId": "wait",
+        "targetPointId": "wait-input"
+      },
+      {
+        "id": "e2",
+        "sourceNodeId": "wait",
+        "sourcePointId": "wait-output",
+        "targetNodeId": "turn",
+        "targetPointId": "turn-input"
+      },
+      {
+        "id": "e3",
+        "sourceNodeId": "turn",
+        "sourcePointId": "turn-output",
+        "targetNodeId": "answer",
+        "targetPointId": "answer-input"
+      },
+      {
+        "id": "e4",
+        "sourceNodeId": "answer",
+        "sourcePointId": "answer-output",
+        "targetNodeId": "a",
+        "targetPointId": "a-input"
+      },
+      {
+        "id": "e5",
+        "sourceNodeId": "answer",
+        "sourcePointId": "answer-output",
+        "targetNodeId": "b",
+        "targetPointId": "b-input"
+      },
+      {
+        "id": "e6",
+        "sourceNodeId": "a",
+        "sourcePointId": "a-output",
+        "targetNodeId": "left",
+        "targetPointId": "left-input"
+      },
+      {
+        "id": "e7",
+        "sourceNodeId": "b",
+        "sourcePointId": "b-output",
+        "targetNodeId": "right",
+        "targetPointId": "right-input"
+      }
+    ]
+  },
+  "layout": {
+    "nodes": [
+      {
+        "id": "root",
+        "position": {
+          "x": 320,
+          "y": 60
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "backgroundColor": "#E0E0E0",
+        "connectionPoints": [
+          {
+            "id": "root-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "root-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ]
+      },
+      {
+        "id": "q",
+        "position": {
+          "x": 320,
+          "y": 170
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "backgroundColor": "#E3F2FD",
+        "connectionPoints": [
+          {
+            "id": "q-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "q-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ]
+      },
+      {
+        "id": "wait",
+        "position": {
+          "x": 320,
+          "y": 280
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "backgroundColor": "#E3F2FD",
+        "connectionPoints": [
+          {
+            "id": "wait-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "wait-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ]
+      },
+      {
+        "id": "turn",
+        "position": {
+          "x": 320,
+          "y": 390
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "backgroundColor": "#ffe0be",
+        "connectionPoints": [
+          {
+            "id": "turn-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "turn-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ]
+      },
+      {
+        "id": "answer",
+        "position": {
+          "x": 320,
+          "y": 500
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "backgroundColor": "#E3F2FD",
+        "connectionPoints": [
+          {
+            "id": "answer-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "answer-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ]
+      },
+      {
+        "id": "a",
+        "position": {
+          "x": 170,
+          "y": 620
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "backgroundColor": "#E8F5E9",
+        "connectionPoints": [
+          {
+            "id": "a-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "a-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ]
+      },
+      {
+        "id": "b",
+        "position": {
+          "x": 470,
+          "y": 620
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "backgroundColor": "#E8F5E9",
+        "connectionPoints": [
+          {
+            "id": "b-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "b-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ]
+      },
+      {
+        "id": "left",
+        "position": {
+          "x": 170,
+          "y": 740
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "backgroundColor": "#E3F2FD",
+        "connectionPoints": [
+          {
+            "id": "left-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "left-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ]
+      },
+      {
+        "id": "right",
+        "position": {
+          "x": 470,
+          "y": 740
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "backgroundColor": "#E3F2FD",
+        "connectionPoints": [
+          {
+            "id": "right-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "right-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "id": "e0"
+      },
+      {
+        "id": "e1"
+      },
+      {
+        "id": "e2"
+      },
+      {
+        "id": "e3"
+      },
+      {
+        "id": "e4"
+      },
+      {
+        "id": "e5"
+      },
+      {
+        "id": "e6"
+      },
+      {
+        "id": "e7"
+      }
+    ],
+    "viewState": {
+      "x": 14,
+      "y": 17,
+      "scale": 0.8
+    }
+  }
+}

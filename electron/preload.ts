@@ -6,7 +6,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('electronAPI', {
-  saveFile: (data: string) => ipcRenderer.invoke('save-file', data),
+  saveFile: (data: string, suggestion: string, exclude: string[]) => ipcRenderer.invoke('save-file', data, suggestion, exclude),
   loadFile: () => ipcRenderer.invoke('load-file'),
   exportImage: (imageData: string, format: 'png' | 'svg', defaultFileName?: string) =>
     ipcRenderer.invoke('export-image', imageData, format, defaultFileName),
@@ -16,8 +16,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   createFolder: (parentPath: string, folderName: string) =>
     ipcRenderer.invoke('create-folder', parentPath, folderName),
   loadFileFromPath: (filePath: string) => ipcRenderer.invoke('load-file-from-path', filePath),
-  saveFileToPath: (filePath: string, data: string) =>
-    ipcRenderer.invoke('save-file-to-path', filePath, data),
+  saveFileToPath: (filePath: string, data: string, expected?: string) =>
+    ipcRenderer.invoke('save-file-to-path', filePath, data, expected),
   deleteFile: (filePath: string) => ipcRenderer.invoke('delete-file', filePath),
   moveToFolder: (sourcePath: string, destFolderPath: string) =>
     ipcRenderer.invoke('move-to-folder', sourcePath, destFolderPath),

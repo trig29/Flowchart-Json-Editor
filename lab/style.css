@@ -1,0 +1,15 @@
+body {font:14px/1.6 "Microsoft YaHei",sans-serif;background:#edf2f5;color:#263743}
+nav,aside,article {background:white;padding:16px;box-sizing:border-box}
+main {height:calc(100vh - 58px);width:calc(100vw - 300px);position:relative}
+aside {position:absolute;right:12px;top:72px;width:276px;border-radius:12px}
+article {width:300px;border:1px solid #a0b6c6;border-radius:10px;box-shadow:0 5px 18px #233a4510}
+section {position:relative;border-top:1px solid #dde5eb;padding:10px}
+header {font-weight:600;padding-bottom:12px;color:#076d78}
+article textarea,aside textarea {display:block;resize:none;width:100%;border:0;font:inherit;box-sizing:border-box;line-height:25px}
+article textarea {overflow:hidden}
+input {width:44px}
+button {border:0;color:#077981;background:#e2f3f1;border-radius:4px;padding:5px 8px;cursor:pointer}
+section button {float:right}
+pre {white-space:pre-wrap}
+.react-flow__handle-right {right:-16px}
+.react-flow__handle {width:10px;height:10px;background:#098689}

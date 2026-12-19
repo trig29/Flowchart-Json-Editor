@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 
-export interface UseUndoRedoOptions<T> {
+export interface UseUndoRedoOptions {
   maxHistory?: number;
 }
 
@@ -16,11 +16,11 @@ export interface UseUndoRedoResult<T> {
   redo: () => void;
   canUndo: boolean;
   canRedo: boolean;
-  resetHistory: () => void;
+  switchDocument: (state: T, previous: string | null, next: string | null, raw?: string, previousRaw?: string) => void;
   isTransactionActive: () => boolean;
 }
 
-export function useUndoRedo<T>(initialState: T, options: UseUndoRedoOptions<T> = {}): UseUndoRedoResult<T> {
+export function useUndoRedo<T>(initialState: T, options: UseUndoRedoOptions = {}): UseUndoRedoResult<T> {
   const { maxHistory = 100 } = options;
 
   const [state, _setState] = useState<T>(initialState);
@@ -66,7 +66,6 @@ export function useUndoRedo<T>(initialState: T, options: UseUndoRedoOptions<T> =
   const startTransaction = useCallback(() => {
     // Only set if not already in transaction to support nested calls if any (though flat is better)
     if (transactionStartRef.current === null) {
-      console.log('useUndoRedo: Transaction Started');
       transactionStartRef.current = stateRef.current;
     }
   }, []);
@@ -75,25 +74,19 @@ export function useUndoRedo<T>(initialState: T, options: UseUndoRedoOptions<T> =
     if (transactionStartRef.current !== null) {
       // If state changed since transaction start, push the START state to undo stack
       if (transactionStartRef.current !== stateRef.current) {
-        console.log('useUndoRedo: Transaction Committed (Changed)');
         undoStack.current.push(transactionStartRef.current);
         if (undoStack.current.length > maxHistory) {
           undoStack.current.shift();
         }
         redoStack.current = [];
         updateDepths();
-      } else {
-        console.log('useUndoRedo: Transaction Committed (No Change)');
       }
       transactionStartRef.current = null;
-    } else {
-      console.log('useUndoRedo: Commit called but no transaction active');
     }
   }, [maxHistory, updateDepths]);
 
   const cancelTransaction = useCallback(() => {
     if (transactionStartRef.current !== null) {
-      console.log('useUndoRedo: Transaction Cancelled');
       const prevState = transactionStartRef.current;
       stateRef.current = prevState;
       _setState(prevState);
@@ -102,11 +95,7 @@ export function useUndoRedo<T>(initialState: T, options: UseUndoRedoOptions<T> =
   }, []);
 
   const undo = useCallback(() => {
-    // Cancel any active transaction
-    if (transactionStartRef.current !== null) {
-        console.log('useUndoRedo: Undo called during transaction - cancelling transaction first');
-        transactionStartRef.current = null;
-    }
+    transactionStartRef.current = null;
 
     const prev = undoStack.current.pop();
     if (prev === undefined) return;
@@ -124,10 +113,7 @@ export function useUndoRedo<T>(initialState: T, options: UseUndoRedoOptions<T> =
   }, [maxHistory, updateDepths]);
 
   const redo = useCallback(() => {
-    // Cancel any active transaction
-    if (transactionStartRef.current !== null) {
-        transactionStartRef.current = null;
-    }
+    transactionStartRef.current = null;
 
     const next = redoStack.current.pop();
     if (next === undefined) return;
@@ -144,9 +130,20 @@ export function useUndoRedo<T>(initialState: T, options: UseUndoRedoOptions<T> =
     updateDepths();
   }, [maxHistory, updateDepths]);
 
-  const resetHistory = useCallback(() => {
-    undoStack.current = [];
-    redoStack.current = [];
+  const cache = useRef(new Map<string, { raw?: string; undo: T[]; redo: T[] }>());
+  const switchDocument = useCallback((state: T, previous: string | null, next: string | null, raw?: string, previousRaw?: string) => {
+    const histories = cache.current;
+    if (previous) {
+      histories.set(previous, { raw: previousRaw, undo: undoStack.current, redo: redoStack.current });
+      if (histories.size > 8) histories.delete(histories.keys().next().value!);
+    }
+    const old = next ? histories.get(next) : undefined;
+    if (next) histories.delete(next);
+    const match = old && raw === old.raw;
+    undoStack.current = match && old ? old.undo : [];
+    redoStack.current = match && old ? old.redo : [];
+    stateRef.current = state;
+    _setState(state);
     transactionStartRef.current = null;
     updateDepths();
   }, [updateDepths]);
@@ -167,7 +164,7 @@ export function useUndoRedo<T>(initialState: T, options: UseUndoRedoOptions<T> =
     redo,
     canUndo: undoDepth > 0,
     canRedo: redoDepth > 0,
-    resetHistory,
+    switchDocument,
     isTransactionActive
   };
 }

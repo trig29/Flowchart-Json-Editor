@@ -9,7 +9,7 @@ export interface FileItem {
 }
 
 export interface ElectronAPI {
-  saveFile: (data: string) => Promise<{ success: boolean; path?: string }>;
+  saveFile: (data: string, suggestion: string, exclude: string[]) => Promise<{ success: boolean; path?: string }>;
   loadFile: () => Promise<{ success: boolean; data?: string; path?: string }>;
   exportImage: (
     imageData: string,
@@ -21,7 +21,7 @@ export interface ElectronAPI {
   listFiles: (folderPath: string) => Promise<{ success: boolean; files?: FileItem[] }>;
   createFolder: (parentPath: string, folderName: string) => Promise<{ success: boolean; path?: string }>;
   loadFileFromPath: (filePath: string) => Promise<{ success: boolean; data?: string; path?: string }>;
-  saveFileToPath: (filePath: string, data: string) => Promise<{ success: boolean; path?: string }>;
+  saveFileToPath: (filePath: string, data: string, expected?: string) => Promise<{ success: boolean; path?: string; error?: string }>;
   deleteFile: (filePath: string) => Promise<{ success: boolean }>;
   moveToFolder: (
     sourcePath: string,

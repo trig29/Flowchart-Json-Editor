@@ -3,8 +3,10 @@
  * Pure data layer - no rendering logic here.
  */
 
-import { Flowchart, Node, Edge, Position, Size, ConnectionPoint } from './types';
-import { getTagColor, normalizeNode, getNodeDisplayText } from './nodeTag';
+import { Flowchart, Node, Edge, Position, Size } from './types';
+import { getTagColor, getNodeDisplayText } from './nodeTag';
+
+import { newHeader, reconcileIds } from '../domain/document';
 
 function createRootNode(existingIds: Set<string> = new Set()): Node {
   const preferredId = 'root';
@@ -39,7 +41,7 @@ function ensureSingleRoot(flowchart: Flowchart): Flowchart {
 
   // Multiple roots: keep the first, downgrade others to dialogue nodes.
   let kept = false;
-  const nodes = flowchart.nodes.map((n) => {
+  const nodes = flowchart.nodes.map<Node>((n) => {
     if (n.tag !== 'root') return n;
     if (!kept) {
       kept = true;
@@ -60,7 +62,7 @@ export function applyDerivedFlowchart(flowchart: Flowchart): Flowchart {
 
   const nodes: Node[] = withRoot.nodes.map((n) => {
     const tag = n.tag || 'dialogue';
-    const base: Node = { ...n, tag, backgroundColor: getTagColor(tag) };
+    const base: Node = { ...n, tag, backgroundColor: n.backgroundColor || getTagColor(tag) };
     if (tag === 'root') {
       return {
         ...base,
@@ -83,14 +85,15 @@ export function applyDerivedFlowchart(flowchart: Flowchart): Flowchart {
     };
   });
 
-  return { ...withRoot, nodes };
+  return reconcileIds({ ...withRoot, nodes });
 }
 
 /**
  * Create a new empty flowchart
  */
-export function createFlowchart(): Flowchart {
+export function createFlowchart(title?: string): Flowchart {
   return applyDerivedFlowchart({
+    plot: newHeader(title),
     nodes: [createRootNode()],
     edges: [],
     metadata: {},
@@ -222,36 +225,6 @@ export function removeEdge(flowchart: Flowchart, edgeId: string): Flowchart {
 }
 
 /**
- * Serialize flowchart to JSON
- */
-export function serializeFlowchart(flowchart: Flowchart): string {
-  return JSON.stringify(flowchart, null, 2);
-}
-
-/**
- * Deserialize JSON to flowchart
- */
-export function deserializeFlowchart(json: string): Flowchart {
-  const data = JSON.parse(json);
-  // Basic validation
-  if (!data.nodes || !Array.isArray(data.nodes)) {
-    throw new Error('Invalid flowchart format: missing nodes array');
-  }
-  if (!data.edges || !Array.isArray(data.edges)) {
-    throw new Error('Invalid flowchart format: missing edges array');
-  }
-
-  // Normalize nodes for backward compatibility (older files may not have tag/actor)
-  const nodes: Node[] = data.nodes.map((n: Partial<Node>) => normalizeNode(n));
-
-  return applyDerivedFlowchart({
-    nodes,
-    edges: data.edges,
-    metadata: data.metadata || {},
-  });
-}
-
-/**
  * Calculate the required height for a node based on its text content
  * This function measures text with word wrapping and returns the minimum height needed
  * Usage: Call this when node text or width changes to determine if height adjustment is needed
@@ -357,7 +330,7 @@ export function autoAdjustNodeHeight(node: Node): Node {
   
   // Only adjust if current height is less than required
   if (node.size.height < requiredHeight) {
-    const heightDiff = requiredHeight - node.size.height;
+
     
     // Update connection points to maintain their position relative to node center
     const updatedConnectionPoints = node.connectionPoints.map((p) => {

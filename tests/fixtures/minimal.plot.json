@@ -1,0 +1,70 @@
+{
+  "format": "plot-editor",
+  "schemaVersion": 2,
+  "documentId": "demo-min",
+  "title": "最小草稿",
+  "event": {
+    "map": "",
+    "name": "",
+    "entry": "main"
+  },
+  "resources": {
+    "actors": [],
+    "items": [],
+    "flags": []
+  },
+  "variables": [],
+  "nextChoice": {},
+  "nextStage": 1,
+  "graph": {
+    "id": "main",
+    "nodes": [
+      {
+        "id": "root",
+        "tag": "root",
+        "text": "对话开始"
+      }
+    ],
+    "edges": []
+  },
+  "layout": {
+    "nodes": [
+      {
+        "id": "root",
+        "position": {
+          "x": 320,
+          "y": 60
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "backgroundColor": "#E0E0E0",
+        "connectionPoints": [
+          {
+            "id": "root-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "root-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ]
+      }
+    ],
+    "edges": [],
+    "viewState": {
+      "x": 14,
+      "y": 17,
+      "scale": 1
+    }
+  }
+}

@@ -11,6 +11,14 @@ interface ToolbarProps {
   canRedo: boolean;
   onSave: () => void;
   onLoad: () => void;
+  onNew: () => void;
+  onSaveAs: () => void;
+  onImport: () => void;
+  onExportSource: () => void;
+  onRecover: () => void;
+  draftCount: number;
+  dirty: boolean;
+  title: string;
   onExportPNG: () => void;
   onExportSVG: () => void;
   currentFilePath?: string | null;
@@ -22,12 +30,12 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onRedo,
   canRedo,
   onSave,
-  onLoad,
+  onLoad, onNew, onSaveAs, onImport, onExportSource, onRecover, draftCount, dirty, title,
   onExportPNG,
   onExportSVG,
   currentFilePath,
 }) => {
-  const fileLabel = currentFilePath ? currentFilePath.split(/[/\\]/).pop() : null;
+  const fileLabel = currentFilePath ? currentFilePath.split(/[/\\]/).pop() : title;
 
   return (
     <div className="topBar">
@@ -53,12 +61,13 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 
       <div className="toolbarSep" />
 
+      <button className="vsBtn" onClick={onNew}>新建</button>
       <button
         onClick={onSave}
         className="vsBtn"
         title={currentFilePath ? `保存到: ${currentFilePath.split(/[/\\]/).pop()}` : '保存文件'}
       >
-        {currentFilePath ? '保存' : '另存为'}
+        保存
       </button>
 
       <button
@@ -66,11 +75,14 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         className="vsBtn"
         title="从文件选择对话框加载流程图"
       >
-        加载文件
+        打开
       </button>
 
+      <button className="vsBtn" onClick={onSaveAs}>另存为</button>
+      <button className="vsBtn" onClick={onImport} title="从源文件创建独立的可编辑副本">导入副本</button>
+      <button className="vsBtn vsBtnPrimary" onClick={onExportSource}>导出可编辑流程图</button>
+      <button className="vsBtn" onClick={onRecover}>恢复草稿{draftCount ? ' · ' + draftCount : ''}</button>
       <div className="toolbarSep" />
-
       <button
         onClick={onExportPNG}
         className="vsBtn"
@@ -87,7 +99,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 
       <div className="toolbarSpacer" />
       <div className="pathPill" title={currentFilePath || ''}>
-        {fileLabel ? `当前文件: ${fileLabel}` : '未选择文件'}
+        {dirty && "● "}{fileLabel}
       </div>
     </div>
   );

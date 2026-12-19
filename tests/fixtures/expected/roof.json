@@ -1,0 +1,52 @@
+{
+  "roof_talk_5": [
+    [
+      {
+        "actor": "何云销",
+        "line": "你有没有想过离开这里？"
+      },
+      {
+        "actor": "章桐",
+        "line": "……"
+      },
+      {
+        "pause_flag": true
+      },
+      {
+        "actor": "章桐",
+        "line": "为什么突然问这个？"
+      },
+      {
+        "choose_flag": true,
+        "choices": [
+          {
+            "id": 1,
+            "content": "我只是好奇。"
+          },
+          {
+            "id": 2,
+            "content": "我想听听你的想法。"
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "actor": "何云销",
+        "line": "风太大了。"
+      },
+      {
+        "end_flag": true
+      }
+    ],
+    [
+      {
+        "actor": "何云销",
+        "line": "等风停了再说吧。"
+      },
+      {
+        "end_flag": true
+      }
+    ]
+  ]
+}

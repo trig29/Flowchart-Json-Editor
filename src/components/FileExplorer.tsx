@@ -4,7 +4,8 @@
  */
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { serializeFlowchart, createFlowchart } from '../models/flowchart';
+import { serializePlot } from '../domain/document';
+import { createFlowchart } from '../models/flowchart';
 
 interface FileItem {
   name: string;
@@ -19,7 +20,8 @@ interface FileExplorerProps {
   onNewProject: () => void;
   onOpenProject: () => void;
   onLoadFile: (filePath: string) => void;
-  onSaveFile: (filePath: string, data: string) => void;
+  revision: number;
+  currentPath: string | null;
   onFilePathChanged?: (oldPath: string, newPath: string) => void;
   onRefresh?: () => void;
 }
@@ -36,7 +38,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
   onNewProject,
   onOpenProject,
   onLoadFile,
-  onSaveFile,
+  revision, currentPath,
   onFilePathChanged,
   onRefresh,
 }) => {
@@ -64,7 +66,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
     } else {
       setFileTree([]);
     }
-  }, [projectPath]);
+  }, [projectPath, revision]);
 
   const runBackup = useCallback(
     async (silent: boolean) => {
@@ -175,13 +177,6 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
     setExpandedFolders(newExpanded);
   };
 
-  const handleFileClick = (item: FileItem) => {
-    setSelectedItem(item);
-    if (item.type === 'file') {
-      onLoadFile(item.path);
-    }
-  };
-
   const handleContextMenu = (e: React.MouseEvent, item: FileItem | null, parentPath: string | null) => {
     e.preventDefault();
     e.stopPropagation();
@@ -213,7 +208,8 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
       alert('Electron API 不可用');
       return;
     }
-    const fileName = name.trim();
+    const fileName = name.trim().replace(/(\.plot)?\.json$/i, '');
+    if (/[\\/:*?"<>|]/.test(fileName)) return alert('文件名含无效字符');
     if (!fileName) return;
 
     try {
@@ -222,12 +218,12 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
         parentPath +
         (parentPath.endsWith('/') || parentPath.endsWith('\\') ? '' : separator) +
         fileName +
-        '.json';
-      const newFlowchart = createFlowchart();
-      const json = serializeFlowchart(newFlowchart);
+        '.plot.json';
+      const newFlowchart = createFlowchart(fileName);
+      const json = serializePlot(newFlowchart);
       const result = await window.electronAPI.saveFileToPath(filePath, json);
       if (!result.success) {
-        alert('创建流程图文件失败');
+        alert(result.error || '创建流程图文件失败');
         return;
       }
 
@@ -283,6 +279,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
 
   const handleDelete = async (item: FileItem) => {
     if (!window.electronAPI?.deleteFile) return;
+    if (currentPath === item.path || currentPath?.startsWith(item.path + '\\') || currentPath?.startsWith(item.path + '/')) return alert('请先切换到其他文档');
     const confirmMessage = item.type === 'folder' 
       ? `确定要删除文件夹 "${item.name}" 及其所有内容吗？`
       : `确定要删除文件 "${item.name}" 吗？`;
@@ -307,7 +304,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
 
   const openRenameDialog = (item: FileItem) => {
     setRenameDialog({ item });
-    const base = item.type === 'file' ? item.name.replace(/\.json$/i, '') : item.name;
+    const base = item.type === 'file' ? item.name.replace(/(\.plot)?\.json$/i, '') : item.name;
     setRenameName(base);
   };
 

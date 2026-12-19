@@ -1,0 +1,168 @@
+{
+  "nodes": [
+    {
+      "id": "root",
+      "tag": "root",
+      "text": "对话开始",
+      "position": {
+        "x": 0,
+        "y": 80
+      },
+      "metadata": {
+        "key": "root"
+      }
+    },
+    {
+      "id": "q",
+      "tag": "dialogue",
+      "text": "请选择",
+      "position": {
+        "x": 150,
+        "y": 170
+      },
+      "metadata": {
+        "key": "q"
+      },
+      "actor": "何云销"
+    },
+    {
+      "id": "note",
+      "tag": "comment",
+      "text": "演出：转身",
+      "position": {
+        "x": 300,
+        "y": 260
+      },
+      "metadata": {
+        "key": "note"
+      }
+    },
+    {
+      "id": "flag",
+      "tag": "choiceFlag",
+      "text": "",
+      "position": {
+        "x": 450,
+        "y": 350
+      },
+      "metadata": {
+        "key": "flag"
+      }
+    },
+    {
+      "id": "b",
+      "tag": "option",
+      "text": "先离开",
+      "position": {
+        "x": 600,
+        "y": 400
+      },
+      "metadata": {
+        "key": "b"
+      }
+    },
+    {
+      "id": "a",
+      "tag": "option",
+      "text": "回头",
+      "position": {
+        "x": 2,
+        "y": 400
+      },
+      "metadata": {
+        "key": "a"
+      }
+    },
+    {
+      "id": "loop",
+      "tag": "dialogue",
+      "text": "重新选择",
+      "position": {
+        "x": 900,
+        "y": 620
+      },
+      "metadata": {
+        "key": "loop"
+      }
+    },
+    {
+      "id": "c",
+      "tag": "option",
+      "text": "继续",
+      "position": {
+        "x": 1050,
+        "y": 400
+      },
+      "metadata": {
+        "key": "c"
+      }
+    },
+    {
+      "id": "memo",
+      "tag": "comment",
+      "text": "普通备注",
+      "position": {
+        "x": 1200,
+        "y": 800
+      },
+      "metadata": {
+        "key": "memo"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "sourceNodeId": "root",
+      "targetNodeId": "q"
+    },
+    {
+      "id": "e1",
+      "sourceNodeId": "q",
+      "targetNodeId": "note"
+    },
+    {
+      "id": "e2",
+      "sourceNodeId": "note",
+      "targetNodeId": "flag"
+    },
+    {
+      "id": "e3",
+      "sourceNodeId": "flag",
+      "targetNodeId": "b"
+    },
+    {
+      "id": "e4",
+      "sourceNodeId": "flag",
+      "targetNodeId": "c"
+    },
+    {
+      "id": "e5",
+      "sourceNodeId": "flag",
+      "targetNodeId": "a"
+    },
+    {
+      "id": "e6",
+      "sourceNodeId": "a",
+      "targetNodeId": "loop"
+    },
+    {
+      "id": "e7",
+      "sourceNodeId": "c",
+      "targetNodeId": "loop"
+    },
+    {
+      "id": "e8",
+      "sourceNodeId": "loop",
+      "targetNodeId": "flag"
+    }
+  ],
+  "viewState": {
+    "x": 20,
+    "y": -23,
+    "scale": 1.1
+  },
+  "metadata": {
+    "author": "编剧"
+  }
+}

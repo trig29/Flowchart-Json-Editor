@@ -7,6 +7,7 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import * as fs from 'fs/promises';
 import { createWriteStream } from 'fs';
 import * as path from 'path';
+import { plotPath, writePlot } from './storage';
 import archiver from 'archiver';
 
 let mainWindow: BrowserWindow | null = null;
@@ -41,6 +42,13 @@ function createWindow(): void {
     mainWindow.loadFile(path.join(__dirname, '../dist-react/index.html'));
   }
 
+  mainWindow.webContents.on('will-prevent-unload', event => {
+    const choice = dialog.showMessageBoxSync(mainWindow!, {
+      type: 'warning', buttons: ['返回编辑', '仍然关闭'], defaultId: 0, cancelId: 0,
+      message: '仍有未保存的修改。建议先保存，确认仍然关闭吗？',
+    });
+    if (choice === 1) event.preventDefault();
+  });
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
@@ -63,23 +71,26 @@ app.on('window-all-closed', () => {
 });
 
 // IPC handlers for file operations
-ipcMain.handle('save-file', async (_, data: string) => {
+ipcMain.handle('save-file', async (_, data: string, suggestion: string, exclude: string[]) => {
   const result = await dialog.showSaveDialog(mainWindow!, {
-    filters: [{ name: 'JSON Files', extensions: ['json'] }],
-    defaultPath: 'flowchart.json',
+    filters: [{ name: '可编辑流程图 · .plot.json', extensions: ['json'] }],
+    defaultPath: suggestion,
   });
-
-  if (!result.canceled && result.filePath) {
-    await fs.writeFile(result.filePath, data, 'utf-8');
-    return { success: true, path: result.filePath };
+  if (result.canceled || !result.filePath) return { success: false };
+  const file = plotPath(result.filePath);
+  if (file !== result.filePath) {
+    const exists = await fs.stat(file).then(() => true, () => false);
+    if (exists && dialog.showMessageBoxSync(mainWindow!, {
+      buttons: ['取消', '替换'], cancelId: 0, message: '替换已有副本？\n' + file,
+    }) !== 1) return { success: false };
   }
-
-  return { success: false };
+  await writePlot(file, data, { exclude });
+  return { success: true, path: file };
 });
 
 ipcMain.handle('load-file', async () => {
   const result = await dialog.showOpenDialog(mainWindow!, {
-    filters: [{ name: 'JSON Files', extensions: ['json'] }],
+    filters: [{ name: '流程图或上次保存的副本', extensions: ['json', 'bak'] }],
     properties: ['openFile'],
   });
 
@@ -128,7 +139,7 @@ ipcMain.handle('list-files', async (_, folderPath: string) => {
       const fullPath = path.join(folderPath, entry.name);
       if (entry.isDirectory()) {
         files.push({ name: entry.name, path: fullPath, type: 'folder' });
-      } else if (entry.name.endsWith('.json')) {
+      } else if (entry.name.toLowerCase().endsWith('.json')) {
         files.push({ name: entry.name, path: fullPath, type: 'file' });
       }
     }
@@ -172,13 +183,12 @@ ipcMain.handle('load-file-from-path', async (_, filePath: string) => {
 });
 
 // Save file to path
-ipcMain.handle('save-file-to-path', async (_, filePath: string, data: string) => {
+ipcMain.handle('save-file-to-path', async (_, filePath: string, data: string, expected?: string) => {
   try {
-    await fs.writeFile(filePath, data, 'utf-8');
+    await writePlot(filePath, data, { createOnly: expected === undefined, expected });
     return { success: true, path: filePath };
   } catch (error) {
-    console.error('Failed to save file:', error);
-    return { success: false };
+    return { success: false, error: String(error) };
   }
 });
 
@@ -247,7 +257,7 @@ ipcMain.handle('rename-path', async (_, oldPath: string, newName: string) => {
 
     const dir = path.dirname(oldPath);
     const isJson = oldPath.toLowerCase().endsWith('.json');
-    const normalizedName = isJson && !trimmed.toLowerCase().endsWith('.json') ? `${trimmed}.json` : trimmed;
+    const normalizedName = /\.plot\.json$/i.test(oldPath) ? plotPath(trimmed) : isJson && !trimmed.toLowerCase().endsWith('.json') ? `${trimmed}.json` : trimmed;
     const newPath = path.join(dir, normalizedName);
 
     if (newPath === oldPath) return { success: true, path: newPath };

@@ -14,8 +14,6 @@ import {
   createEdge,
   addEdge,
   removeEdge,
-  serializeFlowchart,
-  deserializeFlowchart,
   applyDerivedFlowchart,
 } from './models/flowchart';
 import { Canvas } from './components/Canvas';
@@ -25,7 +23,11 @@ import { FileExplorer } from './components/FileExplorer';
 import { useUndoRedo } from './hooks/useUndoRedo';
 import { getNodeDisplayText } from './models/nodeTag';
 
+import { usePlotFiles } from './hooks/usePlotFiles';
+
 function App() {
+  const [initial] = useState(() => createFlowchart());
+  const history = useUndoRedo<Flowchart>(initial);
   const {
     state: flowchart,
     stateRef: flowchartRef,
@@ -37,9 +39,8 @@ function App() {
     redo,
     canUndo,
     canRedo,
-    resetHistory,
     isTransactionActive
-  } = useUndoRedo<Flowchart>(createFlowchart());
+  } = history;
 
   const [selectedNodeIds, setSelectedNodeIds] = useState<Set<string>>(new Set());
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
@@ -47,8 +48,6 @@ function App() {
     nodeId: string;
     pointId: string;
   } | null>(null);
-  const [projectPath, setProjectPath] = useState<string | null>(null);
-  const [currentFilePath, setCurrentFilePath] = useState<string | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const nodeIdCounter = useRef(0);
   const canvasViewStateRef = useRef<{ x: number; y: number; scale: number } | null>(null);
@@ -81,16 +80,6 @@ function App() {
     setSelectedEdgeId(null);
     setConnectingFrom(null);
   }, [redo]);
-
-  const isUndoableNodeUpdate = (updates: Partial<Node>): boolean => {
-    // Only: move/resize/backgroundColor are undoable. Text is not undoable.
-    if ('backgroundColor' in updates) return true;
-    if ('tag' in updates) return true;
-    if ('size' in updates) return true;
-    if ('position' in updates) return true;
-    if ('connectionPoints' in updates) return true;
-    return false;
-  };
 
   const isUndoableEdgeUpdate = (updates: Partial<Edge>): boolean => {
     return 'color' in updates;
@@ -166,117 +155,10 @@ function App() {
       updates = safeUpdates;
     }
 
-    const undoable = isUndoableNodeUpdate(updates);
-    
-    // Text-only edits are not undoable
-    if (!undoable) {
-      setFlowchart(updateNode(flowchartRef.current, nodeId, updates));
-      return;
-    }
-
-    // Determine if this is an "immediate" update or part of a transaction
-    // However, since PropertyPanel inputs might fire multiple times, 
-    // we rely on the parent component calling startTransaction/commitTransaction for inputs
-    // For now, assume PropertyPanel updates are immediate unless wrapped
-    
-    // Note: Canvas interactions (drag) handle transactions via onNodeInteractionStart/End
-    // PropertyPanel interactions (resize inputs) handle transactions via onNodeEditStart/End
-    
-    // If we are just receiving an update, check if we should push to history
-    // But wait, the hook handles transactions internally via startTransaction/commitTransaction
-    // If we are in a transaction (drag), setFlowchart is enough (transaction logic is handled by commit)
-    
-    // We don't have direct access to "are we in a transaction" state from here easily without exposing more refs,
-    // but the pattern is:
-    // 1. startTransaction() called
-    // 2. setFlowchart() called many times
-    // 3. commitTransaction() called -> saves history if changed
-    
-    // If we are NOT in a transaction (e.g. single click color change), we should use setStateWithHistory
-    // But how do we know?
-    // We can assume that if it's coming from PropertyPanel without start/end events, it's immediate.
-    // The PropertyPanel calls onNodeEditStart/End.
-    
-    // Simplified logic: The UI components decide transaction boundaries.
-    // Here we just update.
-    // BUT: If no transaction is active, setFlowchart WON'T save history.
-    // We need to know if we should use setStateWithHistory.
-    
-    // Let's modify the PropertyPanel/Canvas usage slightly:
-    // For single-shot updates (like color picker closing), we might want setStateWithHistory.
-    // But `handleNodeUpdate` is generic.
-    
-    // We'll rely on a small heuristic:
-    // If it's a "continuous" update (drag/resize), the caller calls startTransaction/commitTransaction.
-    // In that case, we use `setFlowchart` here.
-    // If it's a "discrete" update (button click), we should use `setStateWithHistory`.
-    
-    // To solve this cleanly without changing all signatures:
-    // We can assume that if onNodeUpdate is called, we update the state.
-    // Whether it generates history depends on whether a transaction is open.
-    // BUT the hook doesn't auto-detect "no transaction open -> create one-off history".
-    // We need to handle that.
-    
-    // Let's assume discrete updates unless we know better?
-    // Or just use setFlowchart and let the caller manage transactions?
-    // Problem: standard `setState` in hook doesn't auto-push history.
-    
-    // Let's just always use `setFlowchart`.
-    // AND: We need to ensure that single-click actions are wrapped in start/commit or use setStateWithHistory.
-    // But `handleNodeUpdate` is called by PropertyPanel for both continuous (input typing) and discrete.
-    
-    // Actually, PropertyPanel inputs for numbers call onNodeEditStart/End.
-    // So those are transactions.
-    // Color picker? Usually discrete change.
-    
-    // Current approach in App.tsx was:
-    // `interactionActiveRef` check.
-    
-    // Let's reimplement `applyImmediateFlowchartUpdate` style logic but using the hook.
-    
-    // We can use a ref to track if we are in an explicit transaction from UI events.
-    // The hook has internal transaction tracking but we need to know whether to call setState or setStateWithHistory.
-    
-    // ACTUALLY: The hook's `startTransaction` just marks the start state.
-    // `commitTransaction` saves the difference.
-    // If we call `setStateWithHistory`, it pushes history immediately.
-    
-    // So:
-    // If we are in a transaction (drag), call `setFlowchart`.
-    // If we are NOT in a transaction (color click), call `setStateWithHistory`.
-    
-    // We need to track transaction state in App component to make this decision.
-    // We can add `isTransactionActive` state or ref in App.
-    
-    // Let's rely on the transaction refs we pass to Canvas/PropertyPanel.
-    // We'll implement wrapper functions for start/end transaction that update a local ref.
-    
-    // See `isTransactionActiveRef` below.
-    
-    if (isTransactionActiveRef.current) {
-        console.log('App: Node Updated in Transaction');
-        setFlowchart(updateNode(flowchartRef.current, nodeId, updates));
-    } else {
-        console.log('App: Node Updated with History');
-        setStateWithHistory(applyDerivedFlowchart(updateNode(flowchartRef.current, nodeId, updates)));
-    }
-  }, [flowchartRef, isUndoableNodeUpdate, setFlowchart, setStateWithHistory]);
-
-  // Transaction tracking
-  const isTransactionActiveRef = useRef(false);
-
-  const handleTransactionStart = useCallback(() => {
-    if (isTransactionActiveRef.current) return;
-    isTransactionActiveRef.current = true;
-    startTransaction();
-  }, [startTransaction]);
-
-  const handleTransactionEnd = useCallback(() => {
-    if (!isTransactionActiveRef.current) return;
-    isTransactionActiveRef.current = false;
-    commitTransaction();
-  }, [commitTransaction]);
-
+    const changed = updateNode(flowchartRef.current, nodeId, updates);
+    if (isTransactionActive() && !updates.tag) setFlowchart(changed);
+    else setStateWithHistory(applyDerivedFlowchart(changed));
+  }, [flowchartRef, isTransactionActive, setFlowchart, setStateWithHistory]);
 
   const handleNodeSelect = useCallback((nodeId: string | null) => {
     if (nodeId === null) {
@@ -398,69 +280,18 @@ function App() {
     setSelectedNodeIds(newSelection);
   }, [flowchartRef, setStateWithHistory, selectedNodeIds]);
 
-  // File operations
-  const handleSave = useCallback(async () => {
-    if (!window.electronAPI) {
-      alert('Electron API 不可用。正在浏览器模式下运行。');
-      const json = serializeFlowchart(flowchart);
-      const blob = new Blob([json], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'flowchart.json';
-      a.click();
-      URL.revokeObjectURL(url);
-      return;
-    }
-
-    try {
-      const flowchartWithViewState = {
-        ...flowchart,
-        viewState: canvasViewStateRef.current || undefined,
-      };
-      const json = serializeFlowchart(flowchartWithViewState);
-      
-      if (currentFilePath) {
-        const result = await window.electronAPI.saveFileToPath(currentFilePath, json);
-        if (result.success) {
-          console.log('File saved:', result.path);
-          alert('文件已保存');
-        } else {
-          alert('保存文件失败');
-        }
-      } else if (projectPath) {
-        const fileName = prompt('请输入文件名（不含扩展名）:', '未命名流程图');
-        if (fileName && fileName.trim()) {
-          const separator = projectPath.includes('\\') ? '\\' : '/';
-          const filePath = projectPath + (projectPath.endsWith('/') || projectPath.endsWith('\\') ? '' : separator) + fileName.trim() + '.json';
-          const result = await window.electronAPI.saveFileToPath(filePath, json);
-          if (result.success && result.path) {
-            setCurrentFilePath(result.path);
-            console.log('File saved:', result.path);
-            alert('文件已保存');
-          } else {
-            alert('保存文件失败');
-          }
-        }
-      } else {
-        const result = await window.electronAPI.saveFile(json);
-        if (result.success && result.path) {
-          setCurrentFilePath(result.path);
-          console.log('File saved:', result.path);
-          alert('文件已保存');
-        } else {
-          alert('保存文件失败');
-        }
-      }
-    } catch (error) {
-      console.error('Failed to save file:', error);
-      alert('保存文件失败');
-    }
-  }, [flowchart, projectPath, currentFilePath]);
+  const files = usePlotFiles(history, canvasViewStateRef, chart => {
+    clearSelection();
+    setConnectingFrom(null);
+    nodeIdCounter.current = Math.max(0, ...chart.nodes.map(n => Number(n.id.match(/^node-(\d+)$/)?.[1] ?? 0))) + 1;
+  });
+  const currentFilePath = files.path;
+  const handleSave = (as = false) => files.save(as ? 'as' : 'save');
 
   // Keyboard shortcuts
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229 || document.querySelector('dialog[open]')) return;
       const active = document.activeElement as HTMLElement | null;
       const isEditingText =
         !!active &&
@@ -472,7 +303,7 @@ function App() {
 
       if (isCtrlOrCmd && (e.key === 's' || e.key === 'S')) {
         e.preventDefault();
-        handleSave();
+        void handleSave(e.shiftKey);
         return;
       }
 
@@ -545,23 +376,20 @@ function App() {
             idMap.set(node.id, newId);
           });
 
+          const remapPoint = (node: string, point: string) => idMap.get(node)! + (point.startsWith(node + "-") ? point.slice(node.length) : "-" + point);
           // Create new nodes with remapped IDs
           const newNodes: Node[] = nodesToPaste.map((node) => {
             const newId = idMap.get(node.id)!;
             return {
               ...node,
-              id: newId,
+              id: newId, stageId: undefined, choiceId: undefined,
+              optionOrder: node.optionOrder?.flatMap(k => idMap.get(k) ?? []),
               position: {
                 x: node.position.x + offset.x,
                 y: node.position.y + offset.y,
               },
               connectionPoints: node.connectionPoints.map((cp) => {
-                // Remap connection point IDs (format: nodeId-input/output)
-                const oldPrefix = `${node.id}-`;
-                const newPrefix = `${newId}-`;
-                const newCpId = cp.id.startsWith(oldPrefix) 
-                  ? cp.id.replace(oldPrefix, newPrefix)
-                  : `${newId}-${cp.id}`;
+                const newCpId = remapPoint(node.id, cp.id);
                 return { ...cp, id: newCpId };
               }),
             };
@@ -571,14 +399,8 @@ function App() {
           const newEdges: Edge[] = edgesToPaste.map((edge) => {
             const newSourceId = idMap.get(edge.sourceNodeId)!;
             const newTargetId = idMap.get(edge.targetNodeId)!;
-            const newSourcePointId = edge.sourcePointId.replace(
-              `${edge.sourceNodeId}-`,
-              `${newSourceId}-`
-            );
-            const newTargetPointId = edge.targetPointId.replace(
-              `${edge.targetNodeId}-`,
-              `${newTargetId}-`
-            );
+            const newSourcePointId = remapPoint(edge.sourceNodeId, edge.sourcePointId);
+            const newTargetPointId = remapPoint(edge.targetNodeId, edge.targetPointId);
             return {
               ...edge,
               id: `edge-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -644,155 +466,6 @@ function App() {
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, [handleSave, handleUndo, handleRedo, selectedEdgeId, selectedNodeIds, handleEdgeDelete, handleNodeDelete, flowchartRef, setStateWithHistory, applyDerivedFlowchart, removeNode, clearSelection, addNode, addEdge]);
-
-  const handleLoad = useCallback(async () => {
-    if (!window.electronAPI) {
-      alert('Electron API 不可用。正在浏览器模式下运行。');
-      return;
-    }
-
-    try {
-      const result = await window.electronAPI.loadFile();
-      if (result.success && result.data) {
-        const loadedFlowchart = deserializeFlowchart(result.data);
-        resetHistory();
-        setFlowchart(loadedFlowchart);
-        clearSelection();
-        if (result.path) {
-          setCurrentFilePath(result.path);
-          const pathParts = result.path.split(/[/\\]/);
-          pathParts.pop(); 
-          const extractedProjectPath = pathParts.join(pathParts[0]?.includes('\\') ? '\\' : '/');
-          setProjectPath(extractedProjectPath);
-        }
-        
-        if (loadedFlowchart.viewState) {
-          canvasViewStateRef.current = loadedFlowchart.viewState;
-        }
-        
-        const maxId = Math.max(...loadedFlowchart.nodes.map(n => {
-          const match = n.id.match(/node-(\d+)/);
-          return match ? parseInt(match[1], 10) : 0;
-        }), 0);
-        nodeIdCounter.current = maxId + 1;
-        console.log('File loaded:', result.path);
-      }
-    } catch (error) {
-      console.error('Failed to load file:', error);
-      alert('加载文件失败。请检查文件格式。');
-    }
-  }, [resetHistory, setFlowchart, clearSelection]);
-
-  // Project management handlers
-  const handleNewProject = useCallback(async () => {
-    if (!window.electronAPI) {
-      alert('Electron API 不可用。正在浏览器模式下运行。');
-      resetHistory();
-      setFlowchart(createFlowchart());
-      clearSelection();
-      setProjectPath(null);
-      setCurrentFilePath(null);
-      nodeIdCounter.current = 0;
-      return;
-    }
-
-    try {
-      const result = await window.electronAPI.createProjectFolder();
-      if (result.success && result.path) {
-        setProjectPath(result.path);
-        resetHistory();
-        setFlowchart(createFlowchart());
-        clearSelection();
-        nodeIdCounter.current = 0;
-      }
-    } catch (error) {
-      console.error('Failed to create project:', error);
-      alert('创建项目失败');
-    }
-  }, [resetHistory, setFlowchart, clearSelection]);
-
-  const handleOpenProject = useCallback(async () => {
-    if (!window.electronAPI) {
-      alert('Electron API 不可用。正在浏览器模式下运行。');
-      return;
-    }
-
-    try {
-      const result = await window.electronAPI.openProjectFolder();
-      if (result.success && result.path) {
-        setProjectPath(result.path);
-        resetHistory();
-        setFlowchart(createFlowchart());
-        clearSelection();
-        setCurrentFilePath(null);
-        nodeIdCounter.current = 0;
-      }
-    } catch (error) {
-      console.error('Failed to open project:', error);
-      alert('打开项目失败');
-    }
-  }, [resetHistory, setFlowchart, clearSelection]);
-
-  const handleLoadFile = useCallback(async (filePath: string) => {
-    if (!window.electronAPI) {
-      alert('Electron API 不可用。正在浏览器模式下运行。');
-      return;
-    }
-
-    try {
-      if (currentFilePath && currentFilePath !== filePath && window.electronAPI.saveFileToPath) {
-        try {
-          const flowchartWithViewState = {
-            ...flowchart,
-            viewState: canvasViewStateRef.current || undefined,
-          };
-          const jsonToSave = serializeFlowchart(flowchartWithViewState);
-          await window.electronAPI.saveFileToPath(currentFilePath, jsonToSave);
-        } catch (e) {
-          console.warn('Auto-save failed:', e);
-        }
-      }
-
-      const result = await window.electronAPI.loadFileFromPath(filePath);
-      if (result.success && result.data) {
-        const loadedFlowchart = deserializeFlowchart(result.data);
-        resetHistory();
-        setFlowchart(loadedFlowchart);
-        clearSelection();
-        setCurrentFilePath(filePath);
-        
-        if (loadedFlowchart.viewState) {
-          canvasViewStateRef.current = loadedFlowchart.viewState;
-        }
-        
-        const maxId = Math.max(...loadedFlowchart.nodes.map(n => {
-          const match = n.id.match(/node-(\d+)/);
-          return match ? parseInt(match[1], 10) : 0;
-        }), 0);
-        nodeIdCounter.current = maxId + 1;
-      }
-    } catch (error) {
-      console.error('Failed to load file:', error);
-      alert('加载文件失败。请检查文件格式。');
-    }
-  }, [currentFilePath, flowchart, resetHistory, setFlowchart, clearSelection]);
-
-  const handleSaveFile = useCallback(async (filePath: string, data: string) => {
-    if (!window.electronAPI) {
-      alert('Electron API 不可用。正在浏览器模式下运行。');
-      return;
-    }
-
-    try {
-      const result = await window.electronAPI.saveFileToPath(filePath, data);
-      if (result.success) {
-        console.log('File saved:', result.path);
-      }
-    } catch (error) {
-      console.error('Failed to save file:', error);
-      alert('保存文件失败');
-    }
-  }, []);
 
   const handleExportPNG = useCallback(async () => {
     try {
@@ -1101,32 +774,36 @@ function App() {
         canUndo={canUndo}
         onRedo={handleRedo}
         canRedo={canRedo}
-        onSave={handleSave}
-        onLoad={handleLoad}
+        onSave={() => handleSave()}
+        onLoad={() => files.open()}
+        onSaveAs={() => files.save('as')}
+        onExportSource={() => files.save('export')}
+        onImport={() => files.open(undefined, true)}
+        onNew={files.newFile}
+        onRecover={files.showRecovery}
+        draftCount={files.draftCount}
+        dirty={files.dirty}
+        title={flowchart.plot.title}
         onExportPNG={handleExportPNG}
         onExportSVG={handleExportSVG}
         currentFilePath={currentFilePath}
       />
+      {files.modal}
       <div className="workbench">
         <div className="paneLeft">
           <FileExplorer
-            projectPath={projectPath}
-            onNewProject={handleNewProject}
-            onOpenProject={handleOpenProject}
-            onLoadFile={handleLoadFile}
-            onSaveFile={handleSaveFile}
-            onFilePathChanged={(oldPath, newPath) => {
-              if (currentFilePath === oldPath) {
-                setCurrentFilePath(newPath);
-              }
-            }}
-            onRefresh={() => {
-              // FileExplorer handles refresh internally; kept for compatibility
-            }}
+            projectPath={files.project}
+            onNewProject={() => files.folder(true)}
+            onOpenProject={() => files.folder()}
+            onLoadFile={file => files.open(file)}
+            revision={files.revision}
+            currentPath={files.path}
+            onFilePathChanged={files.renamed}
           />
         </div>
         <div ref={canvasRef} className="paneCenter">
           <Canvas
+            key={files.session}
             flowchart={flowchart}
             selectedNodeIds={selectedNodeIds}
             selectedEdgeId={selectedEdgeId}
@@ -1143,14 +820,15 @@ function App() {
             onConnectionCancel={handleConnectionCancel}
             onViewStateChange={(viewState) => {
               canvasViewStateRef.current = viewState;
+              files.setViewport(viewState);
             }}
             onMouseMove={(pos) => {
               lastMouseCanvasPosRef.current = pos;
             }}
             initialViewState={canvasViewStateRef.current || undefined}
             canvasRef={canvasRef}
-            onNodeInteractionStart={handleTransactionStart}
-            onNodeInteractionEnd={handleTransactionEnd}
+            onNodeInteractionStart={startTransaction}
+            onNodeInteractionEnd={commitTransaction}
           />
           <button
             className="fabAddNode"
@@ -1165,7 +843,9 @@ function App() {
           </button>
         </div>
         <div className="paneRight">
-          <PropertyPanel
+          <PropertyPanel key={files.session}
+            plot={flowchart.plot}
+            onPlotChange={plot => setStateWithHistory({ ...flowchartRef.current, plot })}
             node={selectedNode}
             edge={selectedEdge}
             onNodeUpdate={(nodeId, updates) => handleNodeUpdate(nodeId, updates)}
@@ -1174,6 +854,10 @@ function App() {
             onEdgeDelete={handleEdgeDelete}
           />
         </div>
+      </div>
+      <div className="plot-status" role="status">
+        <span>{files.dirty ? '未保存' : files.path ? '已保存' : '新建草稿'}　{files.notice}</span>
+        <span>{flowchart.nodes.length} 个节点　{flowchart.edges.length} 条连线</span>
       </div>
     </div>
   );

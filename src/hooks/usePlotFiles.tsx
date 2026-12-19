@@ -1,0 +1,249 @@
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import type { Flowchart, ViewState } from '../models/types';
+import { createFlowchart } from '../models/flowchart';
+import { defaultView, readV2, serializePlot } from '../domain/document';
+import { openSource, type Migration } from '../domain/open';
+import { MigrationDialog, SourceDialog } from '../components/SourceDialog';
+import type { UseUndoRedoResult } from './useUndoRedo';
+
+type Pending = { migration: Migration; path: string; copy: boolean };
+const prefix = 'plot-v2-draft/';
+const basename = (path: string) => path.split(/[\\/]/).pop()!;
+const parent = (path: string) => path.slice(0, path.length - basename(path).length);
+const friendly = (error: unknown) => error instanceof Error ? error.message : String(error);
+
+function drafts() {
+  return Object.keys(localStorage).filter(k => k.startsWith(prefix)).map(key => {
+    const value = localStorage.getItem(key)!;
+    try {
+      const { title, time } = JSON.parse(value);
+      return { key, title: String(title), time: Number(time) };
+    } catch { return { key, title: '损坏的草稿', time: 0 }; }
+  }).sort((a,b) => b.time - a.time);
+}
+
+export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: MutableRefObject<ViewState | null>,
+  onSwitch: (chart: Flowchart) => void) {
+  const { state, stateRef, switchDocument } = history;
+  const [path, setPath] = useState<string | null>(null);
+  const [project, setProject] = useState<string | null>(null);
+  const [pending, setPending] = useState<Pending>();
+  const [future, setFuture] = useState<string>();
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [recover, setRecover] = useState(false);
+  const [saved, setSaved] = useState(() => serializePlot(state));
+  const [revision, refresh] = useState(0);
+  const [session, resetCanvas] = useState(0);
+  const [draftCount, count] = useState(() => drafts().length);
+  const rawDisk = useRef<string>();
+  const protectedPath = useRef<string>();
+  const draftKey = useRef(prefix + crypto.randomUUID());
+  const busy = useRef(false);
+  const blocked = useRef(false);
+  const [viewport, setViewport] = useState(state.viewState ?? defaultView);
+  const snapshot = () => serializePlot({ ...stateRef.current, viewState: view.current ?? defaultView });
+  const current = useMemo(() => serializePlot({ ...state, viewState: viewport }), [state, viewport]);
+  const dirty = current !== saved;
+
+  function remember(data: string) {
+    localStorage.setItem(draftKey.current, JSON.stringify({
+      title: path ? basename(path) : stateRef.current.plot.title, time: Date.now(), data,
+    }));
+    count(drafts().length);
+  }
+
+  function forget(key: string) {
+    localStorage.removeItem(key);
+    count(drafts().length);
+  }
+
+  async function run(action: () => Promise<void>) {
+    if (busy.current) return;
+    busy.current = true;
+    setNotice('');
+    try { await action(); }
+    catch (err) { setError(friendly(err)); }
+    finally { busy.current = false; }
+  }
+
+  async function overwrite(data: string) {
+    readV2(JSON.parse(data));
+    const result = await window.electronAPI.saveFileToPath(path!, data, rawDisk.current);
+    if (!result.success) throw Error(result.error || '无法保存文件，请另存副本');
+    rawDisk.current = data;
+    blocked.current = false;
+    setSaved(data);
+    if (snapshot() === data) forget(draftKey.current);
+  }
+
+  useEffect(() => {
+    const unload = (event: BeforeUnloadEvent) => {
+      const data = snapshot();
+      if (data === saved) return;
+      event.preventDefault();
+      event.returnValue = false;
+      try { remember(data); } catch { setNotice('恢复空间不足，请手动另存'); }
+    };
+    window.addEventListener('beforeunload', unload);
+    if (!dirty) {
+      if (localStorage.getItem(draftKey.current)) forget(draftKey.current);
+      return () => window.removeEventListener('beforeunload', unload);
+    }
+    const backup = setTimeout(() => {
+      try { remember(snapshot()); }
+      catch { setNotice('恢复空间不足，请手动另存'); }
+    }, 250);
+    const auto = setInterval(() => {
+      if (!path || busy.current || blocked.current || document.querySelector('dialog[open]') || history.isTransactionActive()) return;
+      void run(async () => {
+        try { await overwrite(snapshot()); }
+        catch (err) { blocked.current = true; throw err; }
+      });
+    }, 2000);
+    return () => {
+      clearTimeout(backup);
+      clearInterval(auto);
+      window.removeEventListener('beforeunload', unload);
+    };
+  }, [state, saved, path, viewport, dirty]);
+
+  async function leave() {
+    const data = snapshot();
+    if (data === saved) return;
+    if (path) {
+      await overwrite(data);
+      if (data !== snapshot()) throw Error("保存时内容发生变化，请再次切换文档。");
+    }
+    else remember(data);
+  }
+
+  function activate(chart: Flowchart, file: string | null, raw?: string, original?: string, existingDraft?: string) {
+    const pos = chart.viewState ?? defaultView;
+    view.current = pos;
+    setViewport(pos);
+    switchDocument(chart, path, file, raw, rawDisk.current);
+    resetCanvas(n => n + 1);
+    onSwitch(chart);
+    setPath(file);
+    rawDisk.current = raw;
+    protectedPath.current = original;
+    draftKey.current = existingDraft ?? prefix + crypto.randomUUID();
+    blocked.current = false;
+    setSaved(!file && (original || existingDraft) ? '' : serializePlot(chart));
+    setNotice(original ? (file ? '已导入副本' : '原件受保护，请另存新版') : '');
+  }
+
+  async function chooseTarget(chart: Flowchart, data: string, copy: boolean, original?: string) {
+    readV2(JSON.parse(data));
+    const title = (original ? basename(original).replace(/(\.plot)?\.json(\.bak)?$/i, '') : chart.plot.title)
+      .replace(/[\\/:*?"<>|]/g, '_').trim() || '未命名流程图';
+    const folder = project || (path && parent(path)) || (original && parent(original)) || '';
+    const suggestion = (folder ? folder.replace(/[\\/]+$/, '') + '/' : '') + title + (copy ? ' - 副本' : '') + '.plot.json';
+    const exclude = [path, protectedPath.current, original].filter((v): v is string => !!v);
+    const result = await window.electronAPI.saveFile(data, suggestion, exclude);
+    if (!result.success || !result.path) return;
+    refresh(n => n + 1);
+    return result.path;
+  }
+
+  const save = (mode: 'save' | 'as' | 'export' = 'save') => run(async () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    const chart = stateRef.current;
+    const data = snapshot();
+    if (!window.electronAPI) {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+      link.download = chart.plot.title + '.plot.json';
+      link.click();
+      URL.revokeObjectURL(link.href);
+      return;
+    }
+    if (mode === 'save' && path) {
+      await overwrite(data);
+      setNotice('已保存');
+      return;
+    }
+    if (mode === 'export' && chart.nodes.some(n => n.tag === 'comment') &&
+      !confirm('可编辑文件包含创作备注。继续导出？')) return;
+    const target = await chooseTarget(chart, data, mode === 'export' || !!path);
+    if (!target) return;
+    if (mode === 'export') {
+      setNotice('已导出副本 · ' + basename(target));
+      return;
+    }
+    if (snapshot() === data) forget(draftKey.current);
+    if (path) protectedPath.current = path;
+    setPath(target);
+    rawDisk.current = data;
+    blocked.current = false;
+    setSaved(data);
+    setNotice('已保存');
+  });
+
+
+  async function accept(chart: Flowchart, file: string, copy: boolean, raw?: string) {
+    await leave();
+    if (copy) {
+      const data = serializePlot(chart);
+      const target = await chooseTarget(chart, data, true, file);
+      if (!target) return;
+      activate(chart, target, data, file);
+    } else if (!raw || !/\.plot\.json$/i.test(file)) {
+      activate(chart, null, undefined, file);
+    } else {
+      activate(chart, file, raw);
+    }
+    setPending(undefined);
+  }
+
+  const open = (file?: string, copy = false) => run(async () => {
+    if (!window.electronAPI) throw Error('请使用桌面版打开本地文件');
+    if (file && file === path) return;
+    const result = file ? await window.electronAPI.loadFileFromPath(file) : await window.electronAPI.loadFile();
+    if (!result.success && !file) return;
+    if (!result.path || result.data === undefined) throw Error('文件读取失败');
+    if (result.path === path) {
+      if (copy) await accept({ ...stateRef.current, viewState: view.current ?? defaultView }, result.path, true);
+      return;
+    }
+    const parsed = openSource(result.data, basename(result.path));
+    if (parsed.kind === 'future') setFuture(parsed.source);
+    else if (parsed.kind === 'migration') setPending({ migration: parsed, path: result.path, copy });
+    else await accept(parsed.chart, result.path, copy, result.data);
+  });
+
+  const newFile = () => run(async () => { await leave(); activate(createFlowchart(), null); });
+  const folder = (create = false) => run(async () => {
+    if (!window.electronAPI) throw Error('请使用桌面版管理文件夹');
+    const chosen = await (create ? window.electronAPI.createProjectFolder() : window.electronAPI.openProjectFolder());
+    if (chosen.path) setProject(chosen.path);
+  });
+  const modal = error ?
+    <SourceDialog title="文件操作未完成" close={() => setError('')}><p>{error}</p></SourceDialog>
+    : future ? <SourceDialog title="高版本流程图 · 只读" close={() => setFuture(undefined)}>
+      <p>请使用新版编辑器修改。当前工作文件未改变。</p><pre>{future}</pre></SourceDialog>
+    : pending ? <MigrationDialog migration={pending.migration} close={() => setPending(undefined)}
+      accept={chart => run(() => accept(chart, pending.path, pending.copy))} />
+    : recover ? <SourceDialog title="恢复草稿" close={() => setRecover(false)}>
+      <p>恢复后请另存副本。也可用「打开」读取源文件旁的 .bak。</p>
+      {drafts().map(item => <div className="plot-row" key={item.key}>
+        <span>{item.title} · {new Date(item.time).toLocaleString()}</span>
+        <button onClick={() => run(async () => {
+          const chart = readV2(JSON.parse(JSON.parse(localStorage.getItem(item.key)!).data));
+          await leave();
+          activate(chart, null, undefined, undefined, item.key);
+          setRecover(false);
+        })}>恢复为副本</button>
+        <button onClick={() => { if (confirm('移除这份恢复草稿？')) forget(item.key); }}>移除</button>
+      </div>)}
+    </SourceDialog> : null;
+
+  function renamed(old: string, next: string) {
+    if (path && (path === old || path.startsWith(old + '\\') || path.startsWith(old + '/')))
+      setPath(next + path.slice(old.length));
+  }
+
+  return { path, project, session, revision, renamed, save, open, newFile, folder, modal, draftCount,
+    showRecovery: () => setRecover(true), notice, dirty, setViewport };
+}

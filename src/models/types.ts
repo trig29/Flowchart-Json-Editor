@@ -27,7 +27,7 @@ export interface ConnectionPoint {
  * Node tag (type) for story authoring.
  * Color in UI represents the tag.
  */
-export type NodeTag = 'root' | 'dialogue' | 'option' | 'choiceFlag' | 'comment';
+export type NodeTag = 'root' | 'dialogue' | 'option' | 'choiceFlag' | 'comment' | 'stage';
 
 /**
  * Node in the flowchart
@@ -53,6 +53,10 @@ export interface Node {
    * This value is derived from outgoing edges and should be kept in sync.
    */
   childCount?: number;
+  stageId?: string;
+  optionOrder?: string[];
+  choiceId?: number;
+  explicitEnd?: boolean;
   backgroundColor: string;
   connectionPoints: ConnectionPoint[];
   // Future extensibility: metadata for narrative events, conditions, etc.
@@ -87,6 +91,7 @@ export interface ViewState {
  * This is the root model that gets serialized to JSON
  */
 export interface Flowchart {
+  plot: import("../domain/document").PlotHeader;
   nodes: Node[];
   edges: Edge[];
   viewState?: ViewState; // Canvas view state (position and zoom)

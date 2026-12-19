@@ -406,3 +406,35 @@ button:active {
   color: var(--vscode-fg-muted);
 }
 
+
+.topBar { min-height: 44px; overflow-x: auto; }
+.topBar > button { white-space: nowrap; flex-shrink: 0; }
+.plot-status { display: flex; justify-content: space-between; background: #232931; color: #c4d1e0; padding: 5px 14px; font-size: 12px; gap: 1rem; }
+.source-dialog {
+  margin: auto; color: #e0e6ed; background: #23272f; border: 1px solid #465265;
+  border-radius: 12px; padding: 0 24px 20px; width: min(580px, 90vw); max-height: 80vh;
+  font-size: 14px; line-height: 1.7; overflow-wrap: anywhere;
+}
+.source-dialog::backdrop { background: #090e17b3; }
+.source-dialog header, .source-dialog footer, .plot-row {
+  display: flex; gap: 10px; align-items: center; justify-content: space-between;
+}
+.source-dialog header, .source-dialog footer { background: inherit; position: sticky; padding: 18px 0; top: 0; }
+.source-dialog footer { top: auto; bottom: 0; justify-content: flex-end; padding-bottom: 4px; }
+.source-dialog h2 { font-size: 18px; }
+.source-dialog h3 { font-size: 14px; color: #96d4ff; margin-bottom: 8px; }
+.source-dialog p { margin: 4px 0; color: #bcc7d8; }
+.source-dialog section { margin-top: 16px; border-top: 1px solid #394353; padding-top: 14px; }
+.source-dialog pre { max-height: 48vh; overflow: auto; white-space: pre-wrap; }
+.source-dialog label { display: block; cursor: pointer; }
+.source-dialog button { background: #374151; color: inherit; border: 0; padding: 6px 12px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+.source-dialog button.vsBtnPrimary { background: #086cae; }
+.source-dialog button:disabled { opacity: .35; }
+.plot-row { padding: 6px 0; }
+.plot-row span { flex: 1; white-space: pre-wrap; }
+
+.paneRight { overflow-y: auto; }
+.plot-details label, .plot-details p { display: block; margin: 18px; font-size: 13px; line-height: 1.7; }
+.plot-details p { color: var(--vscode-fg-muted); }
+.plot-details input { display:block; width:100%; padding:8px; margin-top:5px; background:#1e1e1e; border:1px solid #474d54; border-radius:4px; color:#eee; }
+.plot-details input:focus { outline: 1px solid #359ce9; }

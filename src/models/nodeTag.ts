@@ -11,7 +11,8 @@ export const NODE_TAGS: NodeTagDef[] = [
   { tag: 'dialogue', label: '对话', color: '#E3F2FD' },
   { tag: 'option', label: '选项', color: '#E8F5E9' },
   { tag: 'choiceFlag', label: '选择标志', color: '#FFF9C4' },
-  { tag: 'comment', label: '注释', color: '#F3E5F5' },
+  { tag: 'stage', label: '演出', color: '#ffe0be' },
+  { tag: 'comment', label: '备注', color: '#F3E5F5' },
 ];
 
 export const NODE_TAGS_SELECTABLE: NodeTagDef[] = NODE_TAGS.filter((t) => t.tag !== 'root' && t.tag !== 'choiceFlag');

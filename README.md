@@ -1,95 +1,28 @@
-## Flowchart JSON Editor（流程图 JSON 编辑器）
+# Plot Editor · 2.0 开发版
 
-一个基于 **Electron + React + TypeScript** 的桌面应用，用来编辑“节点-连线”形式的流程图，并以 **JSON** 作为可扩展的数据存储格式。适合分支叙事、对话树、游戏脚本结构整理等场景。
+M0 / M1 已实现可编辑源文件和旧图迁移。当前桌面版可用于编写与交换流程图。游戏 JSON 和 GD 的自动生成安排在 M3。
 
-## 功能
+## 文件交接
 
-- **流程图编辑**
-  - 新增节点、拖拽移动、调整节点尺寸
-  - 节点连线（有向连接）与删除
-  - 画布缩放/平移
-- **属性面板**
-  - 节点：文本（支持换行）、背景色、宽高、删除
-  - 连接：颜色、删除
-- **撤销 / 重做**
-  - 支持常见操作的撤销重做（见下方“快捷键”与“限制说明”）
-- **项目/文件管理（类似 VSCode Explorer）**
-  - 打开文件夹 / 新建项目（选择一个目录作为项目根）
-  - 仅展示 `.json` 文件；支持文件夹展开
-  - 右键：新建流程图（`.json`）、新建文件夹、重命名、删除
-  - 拖拽：把文件/文件夹移动到其他文件夹
-  - 切换文件时自动保存当前文件（已有路径时）
-- **导出**
-  - 导出 **PNG**：节点文本自动换行（会保留手动换行）
-  - 导出 **SVG**
-- **项目备份**
-  - 备份当前项目文件夹为 zip 到 `<项目>/backups/`
-  - 自动备份：每 5 分钟静默执行一次（也可手动点击备份按钮）
-  - 备份会排除：`backups/`、`node_modules/`、`dist/`、`dist-react/`、`release/`、`.git/`
+- 编剧选择「导出可编辑流程图」，发送一个 `.plot.json` 即可。该操作保留当前工作路径。选项未连完、地图和事件 ID 为空时也能交付。
+- 开发者选择「导入副本」并指定新文件，继续修改。直接「打开」会在原 v2 文件上自动保存。点击画布空白处可修改剧本名、地图和事件 ID。
+- 旧版文件打开后先确认选项顺序、演出建议与迁移报告，迁移结果另存为新版。高版本只读，游戏对白 JSON 不作为源文件导入。
+- Ctrl+S 保存，Ctrl+Shift+S 另存。退出前未保存的内容可在「恢复草稿」查看。上一版文件在源文件旁，扩展名为 `.bak`。
+- 画布支持节点、连接、框选、拖动、复制粘贴和 PNG/SVG 导出。双击编辑文字，Enter 提交，Shift+Enter 换行。Ctrl+Z 和 Ctrl+Shift+Z 撤销与重做。
 
-## 快捷键
-
-- **Ctrl/Cmd + S**：保存
-- **Ctrl/Cmd + Z**：撤销
-- **Ctrl/Cmd + Shift + Z**：重做
-- **Delete / Backspace**：删除选中的节点或连接（输入框/文本编辑中不会触发）
-
-## 撤销/重做的限制说明
-
-为了避免历史记录过于碎片化，目前的撤销/重做主要覆盖：
-
-- **节点**：移动、调整尺寸、背景色（以及连接点等结构性变更）
-- **连接**：颜色
-
-说明：**节点文本编辑目前不进入撤销栈**（属于即时更新）。
-
-## 数据格式（JSON）
-
-流程图文件本质是一个可序列化对象：
-
-```json
-{
-  "nodes": [
-    {
-      "id": "node-0",
-      "position": { "x": 400, "y": 300 },
-      "size": { "width": 150, "height": 80 },
-      "text": "新节点",
-      "backgroundColor": "#e3f2fd",
-      "connectionPoints": [
-        { "id": "node-0-input", "type": "input", "position": { "x": 0, "y": -40 } },
-        { "id": "node-0-output", "type": "output", "position": { "x": 0, "y": 40 } }
-      ],
-      "metadata": {}
-    }
-  ],
-  "edges": [
-    {
-      "id": "edge-xxx",
-      "sourceNodeId": "node-0",
-      "sourcePointId": "node-0-output",
-      "targetNodeId": "node-1",
-      "targetPointId": "node-1-input",
-      "color": "#666",
-      "metadata": {}
-    }
-  ],
-  "viewState": { "x": 0, "y": 0, "scale": 1 },
-  "metadata": {}
-}
-```
+查看 [可编辑样例](./tests/fixtures/交接样例.plot.json)、[源文件格式与迁移说明](./docs/PLOT_V2.md)、[开发试验和测试命令](./docs/M0_M1.md)。1.1.0 旧格式保留在 [旧版格式说明](./FLOWCHART_JSON_FORMAT.md)。
 
 ## 开发环境
 
 ### 环境要求
 
-- Node.js 18+
+- 建议 Node.js 22 或 24（本次测试使用 24）
 - npm
 
 ### 安装依赖
 
 ```bash
-npm install
+npm ci
 ```
 
 ### 本地开发（热更新）
@@ -150,7 +83,10 @@ npm run dist:alt
 
 - **`electron/`**：Electron 主进程与 preload（文件系统、导出、备份等 IPC）
 - **`src/`**：React 渲染进程（画布、节点/连线、属性面板、文件树等）
-- **`src/models/`**：数据模型与纯函数（创建/更新/序列化/反序列化）
+- **`src/models/`**：画布模型与编辑操作
+- **`src/domain/`**：v2 文件格式、校验与旧图迁移
+- **`lab/`**：开发期画布对照试验
+- **`tests/`**：单元、交互、桌面与样例测试
 - **`dist/`**：主进程编译输出（由 `tsc -p tsconfig.electron.json` 生成）
 - **`dist-react/`**：前端构建输出（由 Vite 生成）
 - **`release/`**：electron-builder 打包输出（安装包与 win-unpacked）

@@ -1,0 +1,35 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, writeFile, readdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { plotPath, writePlot } from '../electron/storage';
+import { openSource } from '../src/domain/open';
+import { serializePlot } from '../src/domain/document';
+
+test('copy, import, revision, backup, protected original and stale write', async t => {
+  const temp = await mkdtemp(join(tmpdir(),'plot-交接 '));
+  t.after(() => rm(temp,{recursive:true,force:true}));
+  const old = await readFile('tests/fixtures/legacy.json','utf8');
+  const original = join(temp,'旧稿.plot.json');
+  await writeFile(original, old);
+  const result = openSource(old);
+  assert.equal(result.kind,'migration');
+  const data = serializePlot(result.chart);
+  const file = plotPath(join(temp,'天台.json'));
+  assert.equal(plotPath(file),file);
+  await writePlot(file,data,{createOnly:true});
+  await assert.rejects(writePlot(file,data,{createOnly:true}), /已存在/);
+  await assert.rejects(writePlot(file,data,{exclude:[file]}), /原件/);
+  await assert.rejects(writePlot(original,data), /不能覆盖/);
+  const changed = data.replace('请选择','修改的对白');
+  await writePlot(file,changed,{expected:data});
+  assert.equal(await readFile(file + '.bak','utf8'),data);
+  await assert.rejects(writePlot(file,data,{expected:data}), /已变化/);
+  assert.equal(await readFile(file,'utf8'),changed);
+  assert.equal(await readFile(original,'utf8'),old);
+  assert.ok(!(await readdir(temp)).some(n => n.endsWith('.tmp')));
+  const future = join(temp,'future.plot.json');
+  await writeFile(future,'{"format":"plot-editor","schemaVersion":3}');
+  await assert.rejects(writePlot(future,changed), /不能覆盖/);
+});

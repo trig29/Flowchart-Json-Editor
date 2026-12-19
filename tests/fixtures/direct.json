@@ -1,0 +1,114 @@
+{
+  "nodes": [
+    {
+      "id": "root",
+      "tag": "root",
+      "text": "对话开始",
+      "position": {
+        "x": 0,
+        "y": 80
+      },
+      "metadata": {
+        "key": "root"
+      }
+    },
+    {
+      "id": "q",
+      "tag": "dialogue",
+      "text": "请选择",
+      "position": {
+        "x": 150,
+        "y": 170
+      },
+      "metadata": {
+        "key": "q"
+      },
+      "actor": "何云销"
+    },
+    {
+      "id": "b",
+      "tag": "option",
+      "text": "先离开",
+      "position": {
+        "x": 600,
+        "y": 400
+      },
+      "metadata": {
+        "key": "b"
+      }
+    },
+    {
+      "id": "a",
+      "tag": "option",
+      "text": "回头",
+      "position": {
+        "x": 2,
+        "y": 400
+      },
+      "metadata": {
+        "key": "a"
+      }
+    },
+    {
+      "id": "loop",
+      "tag": "dialogue",
+      "text": "重新选择",
+      "position": {
+        "x": 900,
+        "y": 620
+      },
+      "metadata": {
+        "key": "loop"
+      }
+    },
+    {
+      "id": "c",
+      "tag": "option",
+      "text": "继续",
+      "position": {
+        "x": 1050,
+        "y": 400
+      },
+      "metadata": {
+        "key": "c"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "sourceNodeId": "root",
+      "targetNodeId": "q"
+    },
+    {
+      "id": "e3",
+      "sourceNodeId": "q",
+      "targetNodeId": "b"
+    },
+    {
+      "id": "e4",
+      "sourceNodeId": "q",
+      "targetNodeId": "c"
+    },
+    {
+      "id": "e5",
+      "sourceNodeId": "q",
+      "targetNodeId": "a"
+    },
+    {
+      "id": "e6",
+      "sourceNodeId": "a",
+      "targetNodeId": "loop"
+    },
+    {
+      "id": "e7",
+      "sourceNodeId": "c",
+      "targetNodeId": "loop"
+    },
+    {
+      "id": "e8",
+      "sourceNodeId": "loop",
+      "targetNodeId": "q"
+    }
+  ]
+}

@@ -42,24 +42,13 @@ export const EdgeComponent: React.FC<EdgeComponentProps> = ({
 
   // Calculate control points for bezier curve
   const dx = targetX - sourceX;
-  const dy = targetY - sourceY;
+
   const controlPoint1X = sourceX + dx * 0.5;
   const controlPoint1Y = sourceY;
   const controlPoint2X = targetX - dx * 0.5;
   const controlPoint2Y = targetY;
 
   const path = `M ${sourceX} ${sourceY} C ${controlPoint1X} ${controlPoint1Y}, ${controlPoint2X} ${controlPoint2Y}, ${targetX} ${targetY}`;
-
-  // Arrow head at target
-  const angle = Math.atan2(targetY - controlPoint2Y, targetX - controlPoint2X);
-  const arrowLength = 10;
-  const arrowWidth = 6;
-  const arrowX = targetX - Math.cos(angle) * arrowLength;
-  const arrowY = targetY - Math.sin(angle) * arrowLength;
-
-  const arrowPath = `M ${targetX} ${targetY} L ${arrowX - arrowWidth * Math.sin(angle)} ${
-    arrowY + arrowWidth * Math.cos(angle)
-  } L ${arrowX + arrowWidth * Math.sin(angle)} ${arrowY - arrowWidth * Math.cos(angle)} Z`;
 
   return (
     <svg

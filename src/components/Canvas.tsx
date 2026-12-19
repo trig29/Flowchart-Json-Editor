@@ -4,9 +4,9 @@
  */
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
-import { Flowchart, Node, Edge, Position } from '../models/types';
+import { Flowchart, Node, Position } from '../models/types';
 import { NodeComponent } from './Node';
-import { EdgeComponent } from './Edge';
+
 
 interface CanvasProps {
   flowchart: Flowchart;
@@ -54,7 +54,6 @@ export const Canvas: React.FC<CanvasProps> = ({
   onEdgeSelect,
   onNodeMove,
   onNodeUpdate,
-  onEdgeDelete,
   connectingFrom,
   onConnectionStart,
   onConnectionEnd,
