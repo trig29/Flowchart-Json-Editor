@@ -8,6 +8,7 @@ import * as fs from 'fs/promises';
 import { createWriteStream } from 'fs';
 import * as path from 'path';
 import { plotPath, writePlot } from './storage';
+import { deliver, type Delivery } from './delivery';
 import archiver from 'archiver';
 
 let mainWindow: BrowserWindow | null = null;
@@ -33,7 +34,7 @@ function createWindow(): void {
 
   // Load the React app
   const devServerUrl = process.env.VITE_DEV_SERVER_URL;
-  if (devServerUrl) {
+  if (!app.isPackaged && devServerUrl) {
     mainWindow.loadURL(devServerUrl);
     mainWindow.webContents.openDevTools();
   } else {
@@ -68,6 +69,16 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit();
   }
+});
+
+ipcMain.handle('deliver-event', async (_, data: Delivery) => {
+  const result = await dialog.showOpenDialog(mainWindow!, {
+    title: data.source === undefined ? '选择游戏文件的上级目录' : '选择完整交付包的保存目录',
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  if (result.canceled || !result.filePaths.length) return {success:false};
+  const path = await deliver(result.filePaths[0], data);
+  return {success:true,path};
 });
 
 // IPC handlers for file operations

@@ -60,7 +60,7 @@ app.once('browser-window-created', (_,window)=>{
       assert.equal(await run('document.querySelectorAll("[data-node]").length'),JSON.parse(data).graph.nodes.filter(n=>n.tag!=='option').length);
       for (const ext of ['svg','png']) {
         target=path.join(dir,'审阅图.'+ext);
-        await run('document.querySelector("[title=图片与恢复]").click()');
+        await run('document.querySelector("[title=更多导出与恢复]").click()');
         await click('导出 '+ext.toUpperCase());
         for(let i=0;i<80 && (!fs.existsSync(target)||!fs.statSync(target).size);i++)
           await new Promise(done=>setTimeout(done,50));

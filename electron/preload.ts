@@ -6,6 +6,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('electronAPI', {
+  deliverEvent: (data: unknown) => ipcRenderer.invoke('deliver-event', data),
   saveFile: (data: string, suggestion: string, exclude: string[]) => ipcRenderer.invoke('save-file', data, suggestion, exclude),
   loadFile: () => ipcRenderer.invoke('load-file'),
   exportImage: (imageData: string, format: 'png' | 'svg', defaultFileName?: string) =>

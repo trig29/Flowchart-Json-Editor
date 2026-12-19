@@ -93,10 +93,10 @@ export async function writing(page: Page) {
   assert.equal(await rows.count(), 25);
   assert.equal(await opts.first().inputValue(), '离开');
   assert.equal(await rows.nth(21).locator('textarea').inputValue(), '转身');
-  await page.getByTitle('图片与恢复').click();
+  await page.getByTitle('更多导出与恢复').click();
   await page.getByText('导出 SVG').click();
   await page.waitForFunction(() => (window as any).io.svg?.includes('转身'));
-  await page.getByTitle('图片与恢复').click();
+  await page.getByTitle('更多导出与恢复').click();
   await page.getByText('导出 PNG').click();
   await page.waitForFunction(() => (window as any).io.png?.startsWith('data:image/png;base64,'));
   const valid = await page.evaluate(async () => {

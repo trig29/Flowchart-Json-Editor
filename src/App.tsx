@@ -12,6 +12,9 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import {
+  Play,
+  Archive,
+  FileCode2,
   AlertCircle,
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -44,7 +47,11 @@ import { usePlotFiles } from './hooks/usePlotFiles';
 import { useUndoRedo, type UseUndoRedoResult } from './hooks/useUndoRedo';
 import type { Flowchart, Position, ViewState } from './models/types';
 import { createFlowchart } from './models/flowchart';
-import { reconcileIds } from './domain/document';
+import { compile } from './compiler';
+import { generate } from './exporters/godot';
+import { Delivery, type Review } from './editor/Delivery';
+import { Rehearsal, start, type Replay } from './preview/Rehearsal';
+import { serializePlot, reconcileIds } from './domain/document';
 import {
   Tools,
   edgeTypes,
@@ -98,7 +105,13 @@ function App() {
 
 function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
   const { state, stateRef, setState, setStateWithHistory, startTransaction, commitTransaction } = history;
-  const graph = useMemo(() => indexGraph(state), [state]);
+  const [review, setReview] = useState<Review>();
+  const [replay, setReplay] = useState<Replay>();
+  const playing = !!replay;
+  const graph = useMemo(
+    () => indexGraph(playing ? { ...state, nodes: state.nodes.map((n) => ({ ...n, folded: false })) } : state),
+    [state, playing]
+  );
   const issues = useMemo(() => inspect(state, graph), [state, graph]);
   const [s, select] = useState<Selection>(empty);
   const [problems, showProblems] = useState(false);
@@ -129,6 +142,60 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
   const talks = allRows.filter((r) => r.kind === 'dialogue');
   const words = talks.reduce((sum, r) => sum + r.text.replace(/\s/g, '').length, 0);
   const selected = graph.all.get(s.ids[0]);
+
+  function openReview(mode: Review['mode']) {
+    showMenu(false);
+    showProblems(false);
+    const snapshot = { ...stateRef.current, viewState: view.current ?? stateRef.current.viewState };
+    const result = compile(snapshot);
+    if (mode === 'check' && result.program) {
+      setReplay(start(result.program));
+      return;
+    }
+    try {
+      setReview({
+        result,
+        mode,
+        source: serializePlot(snapshot),
+        files: result.canExport ? generate(result) : undefined,
+      });
+    } catch (err) {
+      setError(String(err));
+    }
+  }
+  const frame = replay?.frames[replay.frames.length - 1];
+  const active = frame?.step?.source;
+  const route = [state.nodes.find((n) => n.tag === 'root')!.id, ...(replay?.frames.flatMap((f) => f.path) ?? [])];
+  if (playing && !frame?.step) {
+    const exit = state.edges.find((e) => e.sourceNodeId === route[route.length - 1]);
+    if (exit) route.push(exit.targetNodeId);
+  }
+  const cursorId = graph.parent(active?.id ?? route[route.length - 1]);
+  const visited = new Set(route);
+  const pairs = new Set(route.slice(1).map((id, i) => JSON.stringify([route[i], id])));
+  useEffect(() => {
+    if (!replay) return;
+    const id = cursorId;
+    const n = graph.all.get(id);
+    if (!n) return;
+    const animation = requestAnimationFrame(() => {
+      const card = area.current?.querySelector<HTMLElement>('[data-node="' + CSS.escape(id) + '"]');
+      const row = active?.row && card?.querySelector<HTMLElement>('[data-row="' + CSS.escape(active.row) + '"]');
+      const y =
+        topLeft(n).y +
+        (row
+          ? (row.getBoundingClientRect().top - card!.getBoundingClientRect().top) / rf.getZoom() +
+            row.offsetHeight / 2
+          : Math.min(160, height(n, graph) / 2));
+      void rf.setCenter(n.position.x + 46, y, { zoom: 0.94 });
+    });
+    return () => cancelAnimationFrame(animation);
+  }, [replay, graph, rf]);
+  function stopReplay() {
+    setReplay(undefined);
+    const { x, y, scale } = view.current ?? stateRef.current.viewState ?? { x: 0, y: 0, scale: 1 };
+    void rf.setViewport({ x, y, zoom: scale });
+  }
 
   const edit = useCallback(
     (fn: Update) => {
@@ -328,6 +395,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
       }
     };
     const onPaste = (e: ClipboardEvent) => {
+      if (document.querySelector('dialog[open]')) return;
       if (editing(e)) return;
       const text = e.clipboardData?.getData('text/plain');
       if (text) {
@@ -344,7 +412,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
   });
   const tools: Actions = {
     graph,
-    selection: s,
+    selection: playing ? { ids: [cursorId], row: active?.row } : s,
     select,
     edit,
     type,
@@ -365,11 +433,12 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
     data: { node: n },
     measured: { width: width(n), height: height(n, graph) },
     dragHandle: '.card-grab',
-    selected: s.ids.includes(n.id),
+    className: playing && visited.has(n.id) ? 'visited' : '',
+    selected: playing ? cursorId === n.id : s.ids.includes(n.id),
     deletable: n.tag !== 'root',
   }));
   const edges = graph.edges.map((e) => {
-    const selected = e.id === s.edge;
+    const selected = playing ? pairs.has(JSON.stringify([e.sourceNodeId, e.targetNodeId])) : e.id === s.edge;
     const color = selected ? '#6353cc' : e.color || '#929bb7';
     return {
       id: e.id,
@@ -438,8 +507,19 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
         ))}
       </datalist>
       {files.modal}
+      {review && (
+        <Delivery
+          review={review}
+          close={() => setReview(undefined)}
+          play={() => {
+            setReview(undefined);
+            setReplay(start(review.result.program!));
+          }}
+        />
+      )}
+      {replay && <Rehearsal session={replay} set={setReplay} close={stopReplay} />}
       {error && (
-        <SourceDialog title="图片导出失败" close={() => setError('')}>
+        <SourceDialog title="导出失败" close={() => setError('')}>
           <p>{error}</p>
         </SourceDialog>
       )}
@@ -515,13 +595,22 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
           <ArrowDownToLine />
           导出可编辑流程图
         </button>
-        <button title="图片与恢复" onClick={() => showMenu(!menu)}>
-          <ChevronDown />
+        <button title="更多导出与恢复" onClick={() => showMenu(!menu)}>
+          更多导出 <ChevronDown />
         </button>
         {menu && (
           <>
             <div className="dismiss" onClick={() => showMenu(false)} />
             <div className="more">
+              <button onClick={() => openReview('game')}>
+                <FileCode2 />
+                导出游戏文件
+              </button>
+              <button onClick={() => openReview('bundle')}>
+                <Archive />
+                导出完整交付包
+              </button>
+              <hr />
               <small>图片仅供审阅，无法重新编辑</small>
               <button onClick={() => image('png')}>
                 <ImageDown />
@@ -575,7 +664,11 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
               {graph.cards.map((n) => {
                 const Icon = icons[kindOf(n)];
                 return (
-                  <button key={n.id} className={s.ids.includes(n.id) ? 'chosen' : ''} onClick={() => locate(n.id)}>
+                  <button
+                    key={n.id}
+                    className={tools.selection.ids.includes(n.id) ? 'chosen' : ''}
+                    onClick={() => locate(n.id)}
+                  >
                     <Icon className={kindOf(n)} />
                     <span>{label(n)}</span>
                     {n.rows && <small>{n.rows.length}</small>}
@@ -617,6 +710,10 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
               批量粘贴
             </button>
             <span />
+            <button className="play-story" onClick={() => openReview('check')}>
+              <Play />
+              预演
+            </button>
             <button title="整理画布" onClick={organize}>
               <GalleryVerticalEnd />
               整理
@@ -638,9 +735,9 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
               nodeTypes={nodeTypes}
               edgeTypes={edgeTypes}
               defaultViewport={{ x: view.current?.x ?? 0, y: view.current?.y ?? 0, zoom: view.current?.scale ?? 1 }}
-              onMoveEnd={(_, v) => viewport({ x: v.x, y: v.y, scale: v.zoom })}
-              onNodesChange={onNodesChange}
-              onEdgesChange={onEdgesChange}
+              onMoveEnd={(_, v) => !playing && viewport({ x: v.x, y: v.y, scale: v.zoom })}
+              onNodesChange={playing ? undefined : onNodesChange}
+              onEdgesChange={playing ? undefined : onEdgesChange}
               onPaneClick={() => select(empty)}
               onNodeDragStart={() => {
                 drag.current = true;

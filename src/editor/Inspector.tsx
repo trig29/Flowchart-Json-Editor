@@ -333,7 +333,7 @@ export function Problems({ issues, close }: { issues: Issue[]; close: () => void
           onClick={() => {
             close();
             locate(issue.id, issue.row);
-            if (issue.message.includes('ID')) select({ ids: [] });
+            if (issue.field==='event') select({ ids: [] });
           }}
         >
           <em data-level={issue.level}>{issue.level}</em>
