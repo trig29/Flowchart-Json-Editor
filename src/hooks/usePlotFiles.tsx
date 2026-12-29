@@ -233,6 +233,13 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
     else await accept(parsed.chart, result.path, copy, result.data);
   });
 
+  const openLesson = (source: string) => run(async () => {
+    const chart = readV2(JSON.parse(source));
+    await leave();
+    activate(chart, null);
+    setNotice('已打开教学副本，首次保存时请选择工作目录');
+  });
+
   const newFile = () => run(async () => { await leave(); activate(createFlowchart(), null); });
   const folder = (create = false) => run(async () => {
     if (!window.electronAPI) throw Error('请使用桌面版管理文件夹');
@@ -270,6 +277,6 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
     if(path===file){await leave();activate(createFlowchart(),null);}
     updateTabs(rest);
   });
-  return { tabs,closeTab,path, project, session, revision, renamed, save, open, newFile, folder, modal, draftCount,
+  return { openLesson,tabs,closeTab,path, project, session, revision, renamed, save, open, newFile, folder, modal, draftCount,
     showRecovery: () => setRecover(true), notice, dirty, setViewport };
 }

@@ -18,6 +18,8 @@ dialog.showMessageBoxSync = () => 1;
 delete process.env.VITE_DEV_SERVER_URL;
 const timeout = setTimeout(()=>{ console.error('Desktop test timed out'); app.exit(1); },20000);
 app.once('browser-window-created', (_,window)=>{
+  // Hidden windows still need animation frames for React Flow measurement and textarea focus.
+  window.webContents.setBackgroundThrottling(false);
   window.hide();
   window.webContents.once('did-finish-load',async()=>{
     const run = script=>window.webContents.executeJavaScript(script,true);

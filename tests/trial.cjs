@@ -5,17 +5,24 @@ const path = require('node:path');
 const os = require('node:os');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'Plot M5 '));
+const { version } = require('../package.json');
+fs.mkdirSync('.cache', { recursive: true });
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), '剧情编辑器 离线 '));
 const exe = process.argv[2] ? path.resolve(process.argv[2]) : path.join(dir, 'PlotEditor', 'PlotEditor.exe');
 if (!process.argv[2]) {
-  execFileSync('tar', ['-xf', 'release/m5/PlotEditor-M5-win-x64.zip', '-C', dir]);
-  assert.ok(fs.existsSync(path.join(dir, 'PlotEditor', '天台改稿.plot.json')));
+  execFileSync('tar', ['-xf', 'release/m6/PlotEditor-' + version + '-win-x64.zip', '-C', dir]);
 }
+const base = path.dirname(exe);
+const sample = (name) => path.join(base, '样例', name + '.plot.json');
+for (const name of ['天台改稿', '天台话题', '天台随身物品', '花园水壶', '夜班电台', '走廊回声'])
+  assert.ok(fs.existsSync(sample(name)));
+for (const name of ['编剧快速上手', '开发者接收与合入', '迁移与恢复'])
+  assert.ok(fs.statSync(path.join(base, '使用指南', name + '.txt')).size > 300);
 const shared = path.join(dir, '天台第五次交谈.plot.json');
 const copy = path.join(dir, '开发者修订版.plot.json');
 const errors = [];
 const button = (loc, name) => loc.getByRole('button', { name, exact: true });
-async function run(profile, task, source = shared) {
+async function run(profile, task, source = shared, save = profile === '编剧' ? shared : copy) {
   const user = path.join(dir, profile);
   fs.mkdirSync(user);
   const env = { ...process.env, APPDATA: user, LOCALAPPDATA: user };
@@ -47,12 +54,20 @@ async function run(profile, task, source = shared) {
         dialog.showMessageBoxSync = () => 1;
         return app.isPackaged;
       },
-      { dir, shared: source, save: profile === '编剧' ? shared : copy }
+      { dir, shared: source, save }
     );
     assert.ok(packaged);
     await page.locator('.top').waitFor();
     assert.equal(await page.evaluate(() => Object.keys(localStorage).length), 0);
-    await task(page);
+    page.on('request', (r) => {
+      if (/^https?:/.test(r.url())) errors.push('External request ' + r.url());
+    });
+    await page.context().setOffline(true);
+    await page.reload();
+    await page.locator('.top').waitFor();
+    assert.equal(await page.evaluate(() => navigator.onLine), false);
+    assert.equal(new URL(page.url()).protocol, 'file:');
+    await task(page, app);
     assert.deepEqual(errors, []);
   } catch (e) {
     if (page) {
@@ -182,9 +197,7 @@ async function developer(p) {
   assert.equal(JSON.parse(raw).event.name, '');
   await run('开发者', developer);
   assert.equal(fs.readFileSync(shared, 'utf8'), raw);
-  const topicSource = process.argv[2]
-    ? path.resolve('tests/fixtures/天台话题.plot.json')
-    : path.join(dir, 'PlotEditor', '天台话题.plot.json');
+  const topicSource = sample('天台话题');
   await run(
     '多图验证',
     async (p) => {
@@ -208,9 +221,7 @@ async function developer(p) {
     },
     topicSource
   );
-  const example = process.argv[2]
-    ? path.resolve('tests/fixtures/走廊回声.plot.json')
-    : path.join(dir, 'PlotEditor', '走廊回声.plot.json');
+  const example = sample('走廊回声');
   const manuscript = path.join(dir, '修订走廊.plot.json');
   fs.copyFileSync(example, manuscript);
   await run(
@@ -237,8 +248,83 @@ async function developer(p) {
     },
     manuscript
   );
+  const practice = path.join(dir, '练习 副本.plot.json');
+  await run(
+    '教学 演练',
+    async (p) => {
+      await button(p, '使用指南').click();
+      await p.locator('dialog').getByText(new RegExp(version)).waitFor();
+      await button(p, '开发者合入').click();
+      await p
+        .locator('.guide')
+        .getByText(/Event Creator/)
+        .waitFor();
+      await button(p, '迁移与恢复').click();
+      await p.locator('.guide').getByText('旧版流程图', { exact: true }).waitFor();
+      await button(p, '打开教学副本').click();
+      await p.getByText('天台上的纸飞机', { exact: true }).waitFor();
+      await button(p.locator('.top'), '保存').click();
+      await p.getByText('练习 副本.plot.json', { exact: true }).waitFor();
+      const lesson = path.join(base, '教学剧本');
+      assert.deepEqual(
+        JSON.parse(fs.readFileSync(practice, 'utf8')).graph,
+        JSON.parse(fs.readFileSync(path.join(lesson, 'source', 'plot_lesson.plot.json'), 'utf8')).graph
+      );
+      await p.getByTitle('更多导出与恢复').click();
+      await button(p, '导出游戏文件').click();
+      await button(p, '保存游戏文件').click();
+      await p.locator('.success').waitFor();
+      for (const name of ['roof.json', 'plot_lesson.gd']) {
+        const fromDisk = (folder) => fs.readFileSync(path.join(folder, name), 'utf8').replace(/\r\n/g, '\n');
+        assert.equal(fromDisk(path.join(dir, 'plot_lesson')), fromDisk(path.join(lesson, 'game')));
+      }
+    },
+    shared,
+    practice
+  );
+  const old = path.join(dir, '旧图 1.1.json'),
+    saved = path.join(dir, '迁移 副本.plot.json');
+  const legacy = fs.readFileSync('tests/fixtures/legacy.json', 'utf8');
+  fs.writeFileSync(old, legacy);
+  await run(
+    '迁移 恢复',
+    async (p, app) => {
+      const top = (name) => button(p.locator('.top'), name).click();
+      await top('打开');
+      await p.locator('dialog input[type=checkbox]').first().check();
+      await button(p, '确认迁移').click();
+      await top('保存');
+      await p.getByText('迁移 副本.plot.json', { exact: true }).waitFor();
+      const initial = fs.readFileSync(saved, 'utf8');
+      assert.ok(JSON.parse(initial).graph.nodes.some((n) => n.stageId));
+      await p.locator('.fabAddNode').click();
+      await p.locator('textarea:focus').waitFor();
+      await p.keyboard.insertText('这是修改后的内容');
+      await top('保存');
+      await p.getByText('迁移 副本.plot.json', { exact: true }).waitFor();
+      const bak = saved + '.bak';
+      assert.equal(fs.readFileSync(bak, 'utf8'), initial);
+      const recovered = path.join(dir, '已恢复 副本.plot.json');
+      await app.evaluate(
+        ({ dialog }, files) => {
+          dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [files.bak] });
+          dialog.showSaveDialog = async () => ({ canceled: false, filePath: files.recovered });
+        },
+        { bak, recovered }
+      );
+      await top('打开');
+      await p.getByText(/原件受保护/).waitFor();
+      await top('保存');
+      await p.getByText('已恢复 副本.plot.json', { exact: true }).waitFor();
+      assert.deepEqual(JSON.parse(fs.readFileSync(recovered, 'utf8')).graph, JSON.parse(initial).graph);
+      assert.equal(fs.readFileSync(old, 'utf8'), legacy);
+      assert.match(fs.readFileSync(saved, 'utf8'), /这是修改后的内容/);
+    },
+    old,
+    saved
+  );
   console.log(
-    'Packaged app: script editing, timed dialogue, multi-key export, four clean profiles, one source, revision, preview, both paths, source links, JSON/GD and ZIP OK'
+    'Packaged app: offline renderer, tutorial, migration, backup recovery, script editing, timed dialogue, multi-key export, six clean profiles, one source, revision, preview, both paths, source links, JSON/GD and ZIP OK'
   );
   fs.rmSync(dir, { recursive: true, force: true });
 })().catch((e) => {

@@ -1,7 +1,7 @@
 {
   "name": "flowchart-json-editor",
-  "version": "1.1.0",
-  "description": "A desktop Flowchart Editor for branching narrative and game script writing",
+  "version": "2.0.0-rc.1",
+  "description": "Plot Editor · 离线剧情编辑器",
   "main": "dist/main.js",
   "scripts": {
     "dev": "concurrently \"npm run dev:react\" \"npm run dev:electron\"",
@@ -10,19 +10,18 @@
     "build": "npm run build:react && npm run build:electron",
     "build:react": "vite build",
     "build:electron": "tsc -p tsconfig.electron.json",
-    "clean:release": "rimraf release/win-unpacked",
-    "trial": "npm run build && electron-builder --win --dir --x64 -c.directories.output=release/m5 -c.productName=PlotEditor -c.extraMetadata.version=2.0.0-m5 -c.electronDist=node_modules/electron/dist && node scripts/trial.cjs",
+    "trial": "npm run pack && node scripts/trial.cjs",
     "test:trial": "node tests/trial.cjs",
-    "pack": "npm run build && electron-builder --dir",
-    "dist": "npm run build && npm run clean:release && electron-builder",
-    "dist:alt": "npm run build && electron-builder -c.directories.output=release-alt",
+    "pack": "npm run build && electron-builder --win --dir --x64 --publish never",
+    "dist": "npm run build && electron-builder --win nsis --x64 --publish never && node scripts/trial.cjs",
     "start": "electron .",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit && tsc -p tsconfig.tests.json",
     "test": "tsx --test tests/*.test.ts",
     "test:ui": "npm run build && tsx tests/ui.ts",
     "lab": "vite --open /lab/",
-    "test:desktop": "npm run build && electron tests/desktop.cjs"
+    "test:desktop": "npm run build && electron tests/desktop.cjs",
+    "test:release": "node tests/installer.cjs"
   },
   "keywords": [
     "electron",
@@ -50,10 +49,10 @@
     "wait-on": "^7.2.0"
   },
   "build": {
-    "appId": "com.flowchart.json.editor",
-    "productName": "Flowchart Json Editor",
+    "appId": "com.ploteditor.desktop",
+    "productName": "PlotEditor",
     "directories": {
-      "output": "release"
+      "output": "release/m6"
     },
     "files": [
       "dist/**/*",
@@ -73,8 +72,43 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "runAfterFinish": true
-    }
+      "runAfterFinish": false,
+      "artifactName": "PlotEditor-${version}-win-${arch}-Setup.${ext}",
+      "allowElevation": false,
+      "installerLanguages": [
+        "zh_CN",
+        "en_US"
+      ]
+    },
+    "electronDist": "node_modules/electron/dist",
+    "extraFiles": [
+      {
+        "from": "docs/指南",
+        "to": "使用指南",
+        "filter": [
+          "*.txt"
+        ]
+      },
+      {
+        "from": "docs/教学剧本",
+        "to": "教学剧本",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "tests/fixtures",
+        "to": "样例",
+        "filter": [
+          "天台改稿.plot.json",
+          "天台话题.plot.json",
+          "天台随身物品.plot.json",
+          "花园水壶.plot.json",
+          "夜班电台.plot.json",
+          "走廊回声.plot.json"
+        ]
+      }
+    ]
   },
   "dependencies": {
     "@xyflow/react": "^12.12.1",

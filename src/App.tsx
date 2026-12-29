@@ -52,6 +52,7 @@ import {
   X,
 } from 'lucide-react';
 import { FileExplorer } from './components/FileExplorer';
+import { Guide } from './components/Guide';
 import { SourceDialog } from './components/SourceDialog';
 import { usePlotFiles } from './hooks/usePlotFiles';
 import { useUndoRedo, type UseUndoRedoResult } from './hooks/useUndoRedo';
@@ -859,6 +860,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
               </button>
             </div>
           )}
+          <Guide openCopy={files.openLesson} />
           <button className="recovery" onClick={files.showRecovery}>
             <History />
             恢复草稿 <small>{files.draftCount}</small>

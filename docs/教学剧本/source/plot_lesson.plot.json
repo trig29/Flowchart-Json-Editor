@@ -1,0 +1,519 @@
+{
+  "format": "plot-editor",
+  "schemaVersion": 2,
+  "documentId": "lesson-paper-plane-v2",
+  "title": "天台上的纸飞机",
+  "event": {
+    "map": "roof",
+    "name": "plot_lesson",
+    "entry": "main"
+  },
+  "resources": {
+    "actors": [
+      {
+        "id": "he",
+        "name": "何云销"
+      },
+      {
+        "id": "zhang",
+        "name": "章桐"
+      }
+    ],
+    "items": [],
+    "flags": []
+  },
+  "variables": [],
+  "nextChoice": {
+    "group:answer": 3,
+    "group:q": 1
+  },
+  "nextStage": 2,
+  "graph": {
+    "id": "main",
+    "nodes": [
+      {
+        "id": "root",
+        "tag": "root",
+        "text": "对话开始"
+      },
+      {
+        "id": "q",
+        "tag": "passage",
+        "text": "放学以后",
+        "rows": [
+          {
+            "id": "q",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "你把什么折成纸飞机了？"
+          },
+          {
+            "id": "turn",
+            "kind": "stage",
+            "stageId": "S001",
+            "text": "章桐把纸飞机藏到背后，转身看向何云销。"
+          },
+          {
+            "id": "reply",
+            "kind": "dialogue",
+            "actor": "章桐",
+            "actorRef": "zhang",
+            "text": "今天的数学卷子。要不要看一眼？"
+          },
+          {
+            "id": "private",
+            "kind": "comment",
+            "text": "练习时可以改掉数学科目。这行只随源稿交付。"
+          }
+        ]
+      },
+      {
+        "id": "answer",
+        "tag": "choiceFlag",
+        "text": "要看卷子吗",
+        "optionOrder": [
+          "a",
+          "b"
+        ]
+      },
+      {
+        "id": "a",
+        "tag": "option",
+        "text": "展开看看。",
+        "choiceId": 1
+      },
+      {
+        "id": "b",
+        "tag": "option",
+        "text": "让它飞吧。",
+        "choiceId": 2
+      },
+      {
+        "id": "left",
+        "tag": "passage",
+        "text": "看分数",
+        "rows": [
+          {
+            "id": "left",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "满分？那更该让它飞一次。"
+          }
+        ]
+      },
+      {
+        "id": "right",
+        "tag": "passage",
+        "text": "放飞",
+        "rows": [
+          {
+            "id": "right",
+            "kind": "dialogue",
+            "actor": "何云销",
+            "actorRef": "he",
+            "text": "趁风还没停。"
+          }
+        ]
+      },
+      {
+        "id": "0fd67615-e571-4df6-bcb8-6ea36d710977",
+        "tag": "end",
+        "text": ""
+      },
+      {
+        "id": "0cac677b-1565-4747-8301-a0f5102e2928",
+        "tag": "passage",
+        "text": "落点",
+        "rows": [
+          {
+            "id": "wind",
+            "kind": "dev",
+            "text": "两条分支在这里汇合，风声只播放一次。"
+          },
+          {
+            "id": "landing",
+            "kind": "dialogue",
+            "actor": "",
+            "text": "纸飞机绕了半圈，落在两人脚边。"
+          }
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "id": "e0",
+        "sourceNodeId": "root",
+        "targetNodeId": "q",
+        "sourcePointId": "root-output",
+        "targetPointId": "q-input"
+      },
+      {
+        "id": "e3",
+        "sourceNodeId": "q",
+        "targetNodeId": "answer",
+        "sourcePointId": "q-output",
+        "targetPointId": "answer-input"
+      },
+      {
+        "id": "e4",
+        "sourceNodeId": "answer",
+        "targetNodeId": "a",
+        "sourcePointId": "answer-output",
+        "targetPointId": "a-input"
+      },
+      {
+        "id": "e5",
+        "sourceNodeId": "answer",
+        "targetNodeId": "b",
+        "sourcePointId": "answer-output",
+        "targetPointId": "b-input"
+      },
+      {
+        "id": "e6",
+        "sourceNodeId": "a",
+        "targetNodeId": "left",
+        "sourcePointId": "a-output",
+        "targetPointId": "left-input"
+      },
+      {
+        "id": "e7",
+        "sourceNodeId": "b",
+        "targetNodeId": "right",
+        "sourcePointId": "b-output",
+        "targetPointId": "right-input"
+      },
+      {
+        "id": "c2ecdc50-6fc3-4fda-9be6-cba623745ab2",
+        "sourceNodeId": "left",
+        "sourcePointId": "left-output",
+        "targetNodeId": "0cac677b-1565-4747-8301-a0f5102e2928",
+        "targetPointId": "0cac677b-1565-4747-8301-a0f5102e2928-input"
+      },
+      {
+        "id": "35607659-4483-486d-9d30-484e80aeadbf",
+        "sourceNodeId": "0cac677b-1565-4747-8301-a0f5102e2928",
+        "sourcePointId": "0cac677b-1565-4747-8301-a0f5102e2928-output",
+        "targetNodeId": "0fd67615-e571-4df6-bcb8-6ea36d710977",
+        "targetPointId": "0fd67615-e571-4df6-bcb8-6ea36d710977-input"
+      },
+      {
+        "id": "ca52dd50-3c64-464e-b3dd-b8a0bc9e3ef3",
+        "sourceNodeId": "right",
+        "sourcePointId": "right-output",
+        "targetNodeId": "0cac677b-1565-4747-8301-a0f5102e2928",
+        "targetPointId": "0cac677b-1565-4747-8301-a0f5102e2928-input"
+      }
+    ]
+  },
+  "layout": {
+    "nodes": [
+      {
+        "id": "root",
+        "position": {
+          "x": 400,
+          "y": 92
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "connectionPoints": [
+          {
+            "id": "root-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "root-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ],
+        "backgroundColor": "#E0E0E0"
+      },
+      {
+        "id": "q",
+        "position": {
+          "x": 400,
+          "y": 244
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "connectionPoints": [
+          {
+            "id": "q-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "q-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ],
+        "backgroundColor": "#E3F2FD",
+        "folded": false
+      },
+      {
+        "id": "answer",
+        "position": {
+          "x": 400,
+          "y": 668
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "connectionPoints": [
+          {
+            "id": "answer-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "answer-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ],
+        "backgroundColor": "#E3F2FD"
+      },
+      {
+        "id": "a",
+        "position": {
+          "x": 170,
+          "y": 620
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "connectionPoints": [
+          {
+            "id": "a-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "a-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ],
+        "backgroundColor": "#E8F5E9"
+      },
+      {
+        "id": "b",
+        "position": {
+          "x": 470,
+          "y": 620
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "connectionPoints": [
+          {
+            "id": "b-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "b-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ],
+        "backgroundColor": "#E8F5E9"
+      },
+      {
+        "id": "left",
+        "position": {
+          "x": 195,
+          "y": 942
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "connectionPoints": [
+          {
+            "id": "left-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "left-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ],
+        "backgroundColor": "#E3F2FD"
+      },
+      {
+        "id": "right",
+        "position": {
+          "x": 605,
+          "y": 942
+        },
+        "size": {
+          "width": 222,
+          "height": 88
+        },
+        "connectionPoints": [
+          {
+            "id": "right-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -44
+            }
+          },
+          {
+            "id": "right-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 44
+            }
+          }
+        ],
+        "backgroundColor": "#E3F2FD"
+      },
+      {
+        "id": "0fd67615-e571-4df6-bcb8-6ea36d710977",
+        "position": {
+          "x": 400,
+          "y": 1488
+        },
+        "size": {
+          "width": 172,
+          "height": 100
+        },
+        "connectionPoints": [
+          {
+            "id": "0fd67615-e571-4df6-bcb8-6ea36d710977-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -50
+            }
+          },
+          {
+            "id": "0fd67615-e571-4df6-bcb8-6ea36d710977-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 50
+            }
+          }
+        ],
+        "backgroundColor": "#ffeded"
+      },
+      {
+        "id": "0cac677b-1565-4747-8301-a0f5102e2928",
+        "position": {
+          "x": 400,
+          "y": 1174
+        },
+        "size": {
+          "width": 344,
+          "height": 100
+        },
+        "connectionPoints": [
+          {
+            "id": "0cac677b-1565-4747-8301-a0f5102e2928-input",
+            "type": "input",
+            "position": {
+              "x": 0,
+              "y": -50
+            }
+          },
+          {
+            "id": "0cac677b-1565-4747-8301-a0f5102e2928-output",
+            "type": "output",
+            "position": {
+              "x": 0,
+              "y": 50
+            }
+          }
+        ],
+        "backgroundColor": "#E3F2FD"
+      }
+    ],
+    "edges": [
+      {
+        "id": "e0"
+      },
+      {
+        "id": "e3"
+      },
+      {
+        "id": "e4"
+      },
+      {
+        "id": "e5"
+      },
+      {
+        "id": "e6"
+      },
+      {
+        "id": "e7"
+      },
+      {
+        "id": "c2ecdc50-6fc3-4fda-9be6-cba623745ab2"
+      },
+      {
+        "id": "35607659-4483-486d-9d30-484e80aeadbf"
+      },
+      {
+        "id": "ca52dd50-3c64-464e-b3dd-b8a0bc9e3ef3"
+      }
+    ],
+    "viewState": {
+      "x": 55,
+      "y": 10,
+      "scale": 0.9
+    }
+  }
+}

@@ -1,8 +1,14 @@
-# Plot Editor · 2.0 开发版
+# Plot Editor 2.0.0-rc.1
 
-当前开发版已完成 M0 至 M5。编剧可独立写作、预演和交接流程图，开发者可在编辑器内生成游戏 JSON 和 GDScript。
+离线 Windows x64 剧情编辑器。编剧使用画布或剧本视图写作、预演并交付一个 .plot.json。开发者用同一版本改稿、导出 JSON 和 GD，最后在游戏项目里接入事件。
 
-Windows x64 试用版请解压完整的 `PlotEditor-M5-win-x64.zip`，运行 `PlotEditor/PlotEditor.exe`。包内含[试用说明](./docs/试用说明.txt)与可编辑天台样例。
+## 第一次使用
+
+1. 运行安装包 `PlotEditor-2.0.0-rc.1-win-x64-Setup.exe`，或将同版本 ZIP 完整解压到新目录后运行 `PlotEditor/PlotEditor.exe`。候选版未签名。用户端无需安装 Node.js、Python 或 Godot。
+2. 左下角「使用指南」可离线阅读三份手册。点击「打开教学副本」，按 Ctrl+S 保存到自己的目录。依次试走两个选项，核对纸飞机的落点。
+3. 阅读[编剧快速上手](./docs/指南/编剧快速上手.txt)、[开发者接收与合入](./docs/指南/开发者接收与合入.txt)及[迁移与恢复](./docs/指南/迁移与恢复.txt)。[教学源稿](./docs/教学剧本/source/plot_lesson.plot.json)对应 [roof.json](./docs/教学剧本/game/roof.json) 和 [plot_lesson.gd](./docs/教学剧本/game/plot_lesson.gd)。
+
+参见[发行记录](./docs/RELEASE_NOTES.md)、[验收记录表](./docs/验收记录.md)。本轮保留旧版及 M3 至 M5 试用包，工作稿请保存在程序目录之外。
 
 ## 文件交接
 
@@ -32,7 +38,7 @@ Windows x64 试用版请解压完整的 `PlotEditor-M5-win-x64.zip`，运行 `Pl
 ## 长篇写作与演出
 
 - 打开[夜班电台](./tests/fixtures/夜班电台.plot.json)，点击「剧本」。该排版样例含一段 74 句的编号对白和两条各 26 句的支线。点分支切换下文，回环处可跳回。剧本与画布共用一份稿件和撤销记录。Ctrl+F 搜索所有对白图，点击结果定位。
-- 在大纲按住 Ctrl 多选节点，右侧可局部整理或创建折叠分组。缩小画布查看摘要，左栏可开启小地图。打开过的文件在顶部以标签显示，重启后点标签复读文件。草稿恢复仍可用。
+- 在大纲按住 Ctrl 多选节点，右侧可局部整理或创建折叠分组。缩小画布查看摘要，左栏可开启小地图。打开过的文件在顶部以标签显示，重启后点标签重新读取文件。草稿恢复仍可用。
 - 打开[走廊回声](./tests/fixtures/走廊回声.plot.json)，选中台词，在右侧修改整段模式、单句时长、立绘、cue 和提示。预演支持等待、短暂显示和跳过演出。立绘用角色和表情键占位。样例键供验证格式，实际接入时按游戏资料修改。
 - 「资料」管理角色和物品，可从旧稿或本机资料库合入。冲突默认保留当前稿件。物品在「变量与对白图」中绑定。游戏 ID 可以后补。
 - 「版本对比」以当前内存稿为新版，选择旧源稿对照。导出预览中展开演出、开发备注与待绑定资料，点击条目定位。
@@ -84,39 +90,22 @@ npm run build
 - 前端构建产物：`dist-react/`
 - 主进程编译产物：`dist/`
 
-## 打包（Windows 安装包）
+## 打包与验证
 
-### M5 试用包与交接验证
+在 Windows x64 开发环境执行。使用 npm 安装的 Electron，生成 NSIS 需要 electron-builder 的 NSIS 工具缓存。构建脚本禁用自动发布。打包前关闭当前输出目录中正在运行的编辑器。
 
-在 Windows x64 使用 `npm run trial` 生成 `release/m5/PlotEditor-M5-win-x64.zip`，保留旧安装包目录。打包使用 npm 已安装的 Electron。关闭之前启动的试用版再重新打包。
+| 命令 | 工作内容 |
+|---|---|
+| `npm run typecheck`、`npm test` | 类型、编译器、源稿、教学输出与备份恢复，归档测试使用系统 tar |
+| `npm run test:ui` | 构建并在无界面 Edge 中回归写作流程 |
+| `npm run test:desktop` | 构建并验证 Electron 真实文件读写、备份和图片导出 |
+| `npm run pack` | 生成 release/m6/win-unpacked |
+| `npm run trial` | 生成免安装 ZIP |
+| `npm run dist` | 同一次构建生成 release/m6/ 下的安装包和免安装 ZIP |
+| `npm run test:trial` | 解压免安装包，在六个临时用户数据目录运行程序 |
+| `npm run test:release` | 提取安装包内的应用，逐文件对照 ZIP 后复用全套打包测试。测试机需安装完整版 7-Zip，可通过 SEVEN_ZIP 指定 7z.exe |
 
-`npm run test:trial` 将 ZIP 解压到临时目录，通过 Playwright 在四个全新用户数据目录启动打包程序。测试只替换原生文件选择框，验证编剧写作、单源文件交接、改稿、两条分支预演、回到演出行、游戏文件与 ZIP 落盘、同名保护、多图样例导出和自动段改稿导出。测试端需要 Windows 内置 tar。
-
-### 标准打包
-
-```bash
-npm run dist
-```
-
-也可以只生成解压目录（不生成安装包）：
-
-```bash
-npm run pack
-```
-
-产物目录：`release/`
-- 安装包：`release/Flowchart Json Editor Setup *.exe`
-- 解压目录：`release/win-unpacked/Flowchart Json Editor.exe`
-
-### 备用打包（避免旧目录被占用导致清理失败）
-
-当 `release/win-unpacked` 被系统占用（常见于刚运行过打包后的 exe）导致 `EPERM unlink ...` 时，可用：
-
-```bash
-npm run dist:alt
-```
-
-产物目录：`release-alt/`
+两个打包测试会将应用 PATH 限制在 Windows 系统目录，在渲染器离线模式下重新加载界面。自动代选原生文件对话框，实际读写测试副本。测试不运行安装向导。发布前另按验收表确认新机安装与实际协作。
 
 ## 目录结构
 
@@ -136,9 +125,9 @@ npm run dist:alt
 
 ## 常见问题（打包/运行）
 
-- **打包时报 `EPERM: operation not permitted, unlink ... release\\win-unpacked\\...`**
+- **打包时报 `EPERM: operation not permitted, unlink ... release\\m6\\win-unpacked\\...`**
   - 原因：旧的 `win-unpacked` 文件被占用（运行中的程序/资源管理器/杀软等）。
-  - 处理：关闭占用进程后再打包，或直接使用 `npm run dist:alt` 输出到新目录。
+  - 处理：关闭占用进程后再打包。
 - **打包后启动报 `Cannot find module 'archiver-utils'`**
   - 原因：主进程的 zip 备份功能依赖 `archiver`，其传递依赖在生产包中缺失。
   - 处理：确保 `archiver-utils` 在 `dependencies` 中，执行 `npm install` 后重新打包。

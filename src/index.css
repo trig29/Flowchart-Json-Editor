@@ -1045,3 +1045,11 @@ kbd {
   gap: 8px;
   margin-top: 12px;
 }
+
+.source-dialog:has(.guide) { width: min(730px, 92vw); }
+.guide nav { display: flex; gap: 10px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.guide article { max-height: 49vh; overflow: auto; padding: 4px 18px 4px 2px; }
+.guide article h3 { margin: 18px 0 6px; font-size: 16px; }
+.guide article p { white-space: pre-line; color: var(--ink); font-size: 14px; margin: 0 0 10px; }
+.guide footer { border-top: 1px solid var(--line); }
+.guide small { margin-right: auto; color: var(--minor); }

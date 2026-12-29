@@ -1,0 +1,57 @@
+{
+  "plot_lesson": [
+    [
+      {
+        "actor": "何云销",
+        "line": "你把什么折成纸飞机了？"
+      },
+      {
+        "pause_flag": true
+      },
+      {
+        "actor": "章桐",
+        "line": "今天的数学卷子。要不要看一眼？"
+      },
+      {
+        "choose_flag": true,
+        "choices": [
+          {
+            "id": 1,
+            "content": "展开看看。"
+          },
+          {
+            "id": 2,
+            "content": "让它飞吧。"
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "actor": "何云销",
+        "line": "满分？那更该让它飞一次。"
+      },
+      {
+        "end_flag": true
+      }
+    ],
+    [
+      {
+        "actor": "何云销",
+        "line": "趁风还没停。"
+      },
+      {
+        "end_flag": true
+      }
+    ],
+    [
+      {
+        "actor": "",
+        "line": "纸飞机绕了半圈，落在两人脚边。"
+      },
+      {
+        "end_flag": true
+      }
+    ]
+  ]
+}

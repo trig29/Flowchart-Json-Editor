@@ -5,22 +5,12 @@
 
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import * as fs from 'fs/promises';
-import { createWriteStream } from 'fs';
+import { backupProject } from './backup';
 import * as path from 'path';
 import { plotPath, writePlot } from './storage';
 import { deliver, type Delivery } from './delivery';
-import archiver from 'archiver';
 
 let mainWindow: BrowserWindow | null = null;
-const backupLocks = new Map<string, boolean>();
-
-const formatTimestamp = (d: Date): string => {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(
-    d.getMinutes()
-  )}${pad(d.getSeconds())}`;
-};
-
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1400,
@@ -312,60 +302,10 @@ ipcMain.handle('export-image', async (_, imageData: string, format: 'png' | 'svg
   return { success: false };
 });
 
-// Backup project folder to zip inside <projectPath>/backups
 ipcMain.handle('backup-project', async (_, projectPath: string) => {
   try {
-    if (!projectPath) return { success: false, error: 'Missing project path' };
-
-    // simple per-project lock
-    if (backupLocks.get(projectPath)) {
-      return { success: false, error: 'Backup already running' };
-    }
-    backupLocks.set(projectPath, true);
-
-    const backupsDir = path.join(projectPath, 'backups');
-    await fs.mkdir(backupsDir, { recursive: true });
-
-    const zipName = `backup-${formatTimestamp(new Date())}.zip`;
-    const zipPath = path.join(backupsDir, zipName);
-
-    // Create zip stream
-    const output = createWriteStream(zipPath);
-    const archive = archiver('zip', { zlib: { level: 9 } });
-
-    const done = new Promise<{ success: boolean; path?: string; error?: string }>((resolve) => {
-      output.on('close', () => resolve({ success: true, path: zipPath }));
-      output.on('error', (err) => resolve({ success: false, error: err.message }));
-      archive.on('error', (err) => resolve({ success: false, error: err.message }));
-    });
-
-    archive.pipe(output);
-
-    // Only backup JSON files to keep archive size small.
-    // Still exclude backups itself and typical build/dev folders.
-    archive.glob('**/*.json', {
-      cwd: projectPath,
-      dot: true,
-      follow: false,
-      ignore: [
-        'backups/**',
-        '**/backups/**',
-        'node_modules/**',
-        'dist/**',
-        'dist-react/**',
-        'release/**',
-        '.git/**',
-      ],
-    });
-
-    await archive.finalize();
-    const result = await done;
-    return result;
+    return { success: true, path: await backupProject(projectPath) };
   } catch (error) {
-    console.error('Failed to backup project:', error);
     return { success: false, error: error instanceof Error ? error.message : String(error) };
-  } finally {
-    backupLocks.delete(projectPath);
   }
 });
-
