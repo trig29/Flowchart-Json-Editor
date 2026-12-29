@@ -1,3 +1,4 @@
+import { ActorInput } from './ActorInput';
 import { pages, resultNames } from '../domain/logic';
 import { PackageOpen, SlidersHorizontal, Split } from 'lucide-react';
 import { createContext, useContext, useLayoutEffect, useState, type KeyboardEvent } from 'react';
@@ -53,6 +54,7 @@ export type Selection = { ids: string[]; row?: string; edge?: string };
 export type Paste = { id: string; at: number; rows: Row[]; replace: boolean };
 export type Update = (c: Flowchart) => Flowchart;
 export interface Actions {
+  actors: string[];
   settings: () => void;
   preview: (id: string) => void;
   graph: GraphIndex;
@@ -96,7 +98,7 @@ function move<T>(arr: T[], from: number, to: number) {
 }
 
 export function ScriptLines({ node: n, script = false }: { node: Node; script?: boolean }) {
-  const { graph, edit, type, begin, finish, focus, select, selection, paste } = useContext(Tools);
+  const { graph, actors, edit, type, begin, finish, focus, select, selection, paste } = useContext(Tools);
   const rows = lines(n);
   const [menu, setMenu] = useState('');
   const [above, placeAbove] = useState(false);
@@ -174,24 +176,16 @@ export function ScriptLines({ node: n, script = false }: { node: Node; script?: 
               <GripVertical size={13} />
             </span>
             {isLine ? (
-              <input
-                className="actor"
-                placeholder="旁白"
-                list="actors"
-                aria-label="说话人"
+              <ActorInput
+                actors={actors}
                 value={r.actor ?? ''}
-                onChange={(e) => update(i, { actor: e.target.value })}
+                onChange={actor => update(i, { actor })}
                 onFocus={() => {
                   activate();
                   begin();
                 }}
                 onBlur={finish}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
-                    e.preventDefault();
-                    focus(n.id, r.id);
-                  }
-                }}
+                onEnter={() => focus(n.id, r.id)}
               />
             ) : (
               <span className="type-label" title={r.stageId}>

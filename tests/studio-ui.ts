@@ -57,7 +57,7 @@ export async function studioUI(p: Page) {
   await p.locator('.entry-link').filter({ hasText: '台标在闪' }).waitFor();
   assert.equal(await p.locator('.entry-link').filter({ hasText: '移动' }).count(), 0);
   await click('关闭');
-  await p.keyboard.press('Control+f');
+  await p.keyboard.press('ControlOrMeta+f');
   await p.getByRole('searchbox').fill('九十七');
   await p.locator('.entry-link').click();
   await p.locator('.drawing textarea:focus').waitFor();
@@ -67,7 +67,7 @@ export async function studioUI(p: Page) {
   await open('走廊回声');
   const outline = p.locator('.outline');
   await outline.getByText('走廊的回声', { exact: true }).click();
-  await outline.getByText('何云销的回应', { exact: true }).click({ modifiers: ['Control'] });
+  await outline.getByText('何云销的回应', { exact: true }).click({ modifiers: ['ControlOrMeta'] });
   await click('局部整理');
   await p.getByLabel('分组名称').fill('问答');
   await click('创建分组');

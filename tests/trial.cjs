@@ -1,4 +1,4 @@
-// Run the packaged build with fresh Windows profiles. Only native pickers are stubbed.
+// Run the packaged build with fresh user profiles. Only native pickers are stubbed.
 const { _electron } = require('playwright-core');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -8,11 +8,19 @@ const { execFileSync } = require('node:child_process');
 const { version } = require('../package.json');
 fs.mkdirSync('.cache', { recursive: true });
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), '剧情编辑器 离线 '));
-const exe = process.argv[2] ? path.resolve(process.argv[2]) : path.join(dir, 'PlotEditor', 'PlotEditor.exe');
+const mac = process.platform === 'darwin';
+const exe = process.argv[2] ? path.resolve(process.argv[2]) : mac
+  ? path.join(dir, 'PlotEditor.app', 'Contents', 'MacOS', 'PlotEditor')
+  : path.join(dir, 'PlotEditor', 'PlotEditor.exe');
 if (!process.argv[2]) {
-  execFileSync('tar', ['-xf', 'release/m6/PlotEditor-' + version + '-win-x64.zip', '-C', dir]);
+  const suffix = mac ? 'mac-' + process.arch : 'win-x64';
+  const zip = 'release/m6/PlotEditor-' + version + '-' + suffix + '.zip';
+  if (mac) execFileSync('ditto', ['-x', '-k', zip, dir]);
+  else execFileSync('tar', ['-xf', zip, '-C', dir]);
 }
-const base = path.dirname(exe);
+const contents = path.dirname(path.dirname(exe));
+if (mac) execFileSync('codesign', ['--verify', '--deep', '--strict', path.dirname(contents)]);
+const base = mac ? path.join(contents, 'Resources') : path.dirname(exe);
 const sample = (name) => path.join(base, '样例', name + '.plot.json');
 for (const name of ['天台改稿', '天台话题', '天台随身物品', '花园水壶', '夜班电台', '走廊回声'])
   assert.ok(fs.existsSync(sample(name)));
@@ -28,7 +36,8 @@ async function run(profile, task, source = shared, save = profile === '编剧' ?
   const env = { ...process.env, APPDATA: user, LOCALAPPDATA: user };
   for (const key of Object.keys(env))
     if (/^path$|^node_|^python|^godot|^electron_run_as_node/i.test(key)) delete env[key];
-  env.Path = process.env.SystemRoot + '\\System32';
+  if (mac) env.PATH = '/usr/bin:/bin:/usr/sbin:/sbin';
+  else env.Path = process.env.SystemRoot + '\\System32';
   const app = await _electron.launch({
     executablePath: exe,
     cwd: user,
@@ -263,7 +272,7 @@ async function developer(p) {
       await p.locator('.guide').getByText('旧版流程图', { exact: true }).waitFor();
       await button(p, '打开教学副本').click();
       await p.getByText('天台上的纸飞机', { exact: true }).waitFor();
-      await button(p.locator('.top'), '保存').click();
+      await p.keyboard.press('ControlOrMeta+s');
       await p.getByText('练习 副本.plot.json', { exact: true }).waitFor();
       const lesson = path.join(base, '教学剧本');
       assert.deepEqual(
@@ -290,10 +299,17 @@ async function developer(p) {
     '迁移 恢复',
     async (p, app) => {
       const top = (name) => button(p.locator('.top'), name).click();
-      await top('打开');
+      await p.keyboard.press('ControlOrMeta+o');
       await p.locator('dialog input[type=checkbox]').first().check();
       await button(p, '确认迁移').click();
-      await top('保存');
+      if (mac) {
+        assert.equal(await button(p.locator('.top'), '另存为').getAttribute('title'), '⇧⌘S');
+        await app.evaluate(({ Menu }) => {
+          const fileMenu = Menu.getApplicationMenu().items.find(item => item.label === '文件');
+          const saveAs = fileMenu.submenu.items.find(item => item.accelerator === 'Cmd+Shift+S');
+          saveAs.click();
+        });
+      } else await top('保存');
       await p.getByText('迁移 副本.plot.json', { exact: true }).waitFor();
       const initial = fs.readFileSync(saved, 'utf8');
       assert.ok(JSON.parse(initial).graph.nodes.some((n) => n.stageId));

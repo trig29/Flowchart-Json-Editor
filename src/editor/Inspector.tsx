@@ -1,3 +1,5 @@
+import { ActorInput } from './ActorInput';
+import { shortcut } from '../shortcuts';
 import { GroupActions } from './Groups';
 import { DirectionFields } from './DirectionFields';
 import { LogicFields } from './Logic';
@@ -126,6 +128,7 @@ function Exit({ node, owner }: { node: Node; owner: Node }) {
 
 export function Inspector() {
   const {
+    actors,
     graph: g,
     selection: s,
     select,
@@ -188,7 +191,7 @@ export function Inspector() {
       <section className="fields">
         <h3>已选择 {s.ids.length} 个节点</h3>
         <GroupActions />
-        <p>Ctrl+C 复制，Ctrl+V 粘贴。所选范围内的连线会一起复制。</p>
+        <p>{shortcut('Ctrl+C 复制，Ctrl+V 粘贴。')}所选范围内的连线会一起复制。</p>
         <button onClick={removeSelection} className="danger">
           <Trash2 />
           删除选中节点
@@ -236,7 +239,7 @@ export function Inspector() {
           ['句内换行', 'Shift + Enter'],
           ['插入标记', '/'],
           ['多选', 'Shift + 拖动'],
-          ['保存', 'Ctrl + S'],
+          ['保存', shortcut('Ctrl+S')],
         ].map(([name, key]) => (
           <div className="shortcut" key={name}>
             {name}
@@ -322,17 +325,17 @@ export function Inspector() {
           {row.kind === 'dialogue' && (
             <label>
               说话人
-              <input
+              <ActorInput
+                key={row.id}
+                actors={actors}
                 {...props}
-                list="actors"
-                placeholder="留空为旁白"
                 value={row.actor ?? ''}
-                onChange={(e) =>
+                onChange={(actor) =>
                   type((c) =>
                     setLines(
                       c,
                       n,
-                      rows.map((r) => (r.id === row.id ? { ...r, actor: e.target.value } : r))
+                      rows.map((r) => (r.id === row.id ? { ...r, actor } : r))
                     )
                   )
                 }

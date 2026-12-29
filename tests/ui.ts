@@ -1,3 +1,4 @@
+import { actorInput } from './actors';
 import {logicUI} from './logic-ui';
 import { writing } from './writing';
 import { chromium, type Page } from 'playwright-core';
@@ -83,7 +84,7 @@ async function editor(page: Page, url: string) {
   await session.detach();
   await input.dispatchEvent('keydown',{key:'Enter',isComposing:true});
   assert.ok(await input.isVisible());
-  await input.press('Control+s');
+  await input.press('ControlOrMeta+s');
   await page.waitForFunction(()=>(window as any).io.files['第一次.plot.json'].includes('最后一行中文'));
   await button('导出可编辑流程图').click();
   await page.waitForFunction(()=>!!(window as any).io.files['副本.plot.json']);
@@ -92,7 +93,7 @@ async function editor(page: Page, url: string) {
   await choose('副本.plot.json','导入.plot.json');
   await button('导入副本').click();
   await page.getByText('导入.plot.json',{exact:true}).waitFor();
-  const undo = page.locator('button[title*="Ctrl+Z"]');
+  const undo = page.locator('button[title^="撤回"]');
   assert.ok(await undo.isDisabled());
   await choose('第一次.plot.json','另存.plot.json');
   await button('打开').click();
@@ -113,7 +114,7 @@ async function editor(page: Page, url: string) {
   await button('恢复为副本').first().click();
   await page.locator(".story-card.passage").waitFor();
   assert.equal(await page.locator("[data-node]").count(),2);
-  console.log('Migration, copy/import, Chinese composition, Ctrl+S, undo isolation, autosave, recovery and future protection OK');
+  console.log('Migration, copy/import, Chinese composition, save shortcut, undo isolation, autosave, recovery and future protection OK');
 }
 
 import {studioUI} from './studio-ui';
@@ -121,7 +122,7 @@ async function main() {
   const server = await createServer({server:{host:'127.0.0.1',port:0},logLevel:'error'});
   await server.listen();
   try {
-    const browser = await chromium.launch({headless:true,channel:process.env.PLOT_BROWSER || 'msedge'});
+    const browser = await chromium.launch({headless:true,channel:process.env.PLOT_BROWSER || (process.platform === 'darwin' ? 'chrome' : 'msedge')});
     try {
       const page = await browser.newPage({viewport:{width:1440,height:920}});
       page.setDefaultTimeout(6000);
@@ -134,6 +135,7 @@ async function main() {
         await lab(page,url,false);
         await editor(page,url);
         await writing(page);
+        await actorInput(page);
         await logicUI(page);
         await studioUI(page);
         assert.deepEqual(errors,[]);

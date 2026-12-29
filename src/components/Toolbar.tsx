@@ -1,3 +1,4 @@
+import { shortcut } from '../shortcuts';
 /**
  * Toolbar component with actions for creating nodes, saving, loading, etc.
  */
@@ -43,7 +44,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         onClick={onUndo}
         className="vsBtn vsBtnIcon"
         disabled={!canUndo}
-        title="撤回（Ctrl+Z）"
+        title={shortcut('撤回（Ctrl+Z）')}
         style={{ opacity: canUndo ? 1 : 0.5, cursor: canUndo ? 'pointer' : 'not-allowed' }}
       >
         ↶
@@ -53,7 +54,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         onClick={onRedo}
         className="vsBtn vsBtnIcon"
         disabled={!canRedo}
-        title="前进（Ctrl+Shift+Z）"
+        title={shortcut('前进（Ctrl+Shift+Z）')}
         style={{ opacity: canRedo ? 1 : 0.5, cursor: canRedo ? 'pointer' : 'not-allowed' }}
       >
         ↷

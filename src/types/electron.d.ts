@@ -9,6 +9,7 @@ export interface FileItem {
 }
 
 export interface ElectronAPI {
+  onFileCommand: (callback: (action: 'new' | 'open' | 'save' | 'as') => void) => () => void;
   deliverEvent: (data: {map:string;event:string;json:string;script:string;source?:string}) => Promise<{ success: boolean; path?: string }>;
   saveFile: (data: string, suggestion: string, exclude: string[]) => Promise<{ success: boolean; path?: string }>;
   loadFile: () => Promise<{ success: boolean; data?: string; path?: string }>;

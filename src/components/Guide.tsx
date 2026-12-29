@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { shortcut } from '../shortcuts';
 import { useState } from 'react';
 import { BookOpen } from 'lucide-react';
 import { SourceDialog } from './SourceDialog';
@@ -9,7 +10,7 @@ import migration from '../../docs/指南/迁移与恢复.txt?raw';
 import lesson from '../../docs/教学剧本/source/plot_lesson.plot.json?raw';
 
 const guides = [
-  { name: '编剧上手', text: writer },
+  { name: '编剧上手', text: shortcut(writer) },
   { name: '开发者合入', text: developer },
   { name: '迁移与恢复', text: migration },
 ];

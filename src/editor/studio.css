@@ -148,7 +148,7 @@
   gap: 10px;
   font-size: 16px;
 }
-.manuscript .actor,
+.manuscript .actor-field,
 .manuscript .type-label {
   flex-basis: 94px;
   font-size: 14px;

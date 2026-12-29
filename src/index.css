@@ -21,7 +21,9 @@
   --vscode-danger: #c13b58;
   --vscode-input: white;
   font:
-    13px/1.55 'Segoe UI',
+    13px/1.55 -apple-system,
+    'PingFang SC',
+    'Segoe UI',
     'Microsoft YaHei UI',
     'Microsoft YaHei',
     sans-serif;
@@ -388,7 +390,7 @@ textarea::placeholder {
   font-size: 12px;
 }
 kbd {
-  font: 11px 'Segoe UI';
+  font: 11px -apple-system, 'Segoe UI', sans-serif;
   background: #f7f8fb;
   border-radius: 4px;
   border: 1px solid var(--line);
@@ -583,7 +585,7 @@ kbd {
   word-break: break-all;
   white-space: pre-wrap;
 }
-.actor,
+.actor-field,
 .type-label {
   flex: 0 0 72px;
   width: 72px;
@@ -593,13 +595,66 @@ kbd {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.actor-field {
+  position: relative;
+  display: block;
+  overflow: visible;
+}
+.fields .actor-field {
+  width: 100%;
+  font-weight: normal;
+}
+.actor-field > svg {
+  pointer-events: none;
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 13px;
+  height: 13px;
+  color: var(--minor);
+  opacity: 0;
+}
+.actor-field:focus-within > svg {
+  opacity: 1;
+}
 .actor {
+  display: block;
+  width: 100%;
+  font-weight: 600;
+  text-overflow: ellipsis;
   color: #544ab6;
 }
 .actor:focus {
   background: white;
   box-shadow: 0 0 0 1px #d4d3ed;
   border-radius: 4px;
+}
+.actor-options {
+  position: fixed;
+  z-index: 1300;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+  box-shadow: 0 6px 20px #282a551c, 0 1px 4px #282a550a;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.actor-options [role=option] {
+  padding: 5px 9px;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.actor-options [aria-selected=true] {
+  background: var(--soft);
+  color: var(--accent);
 }
 .reveal,
 .small-actions button {

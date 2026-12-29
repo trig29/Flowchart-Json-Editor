@@ -1,3 +1,4 @@
+import { shortcut } from './shortcuts';
 import { MiniMap } from '@xyflow/react';
 import { BookOpen, Search, Map as MapIcon, Users, GitCompare } from 'lucide-react';
 import { followRoute, routeTo, type Route } from './domain/manuscript';
@@ -454,10 +455,23 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
     const editing = (e: Event) =>
       e.target instanceof HTMLElement &&
       !!e.target.closest('textarea,input,select,[contenteditable=true],dialog,.modalBackdrop');
+    const modalOpen = () => !!document.querySelector('dialog[open],.modalBackdrop');
+    const fileCommand = (action: 'new' | 'open' | 'save' | 'as') => {
+      if (modalOpen()) return;
+      if (action === 'new') void files.newFile();
+      else if (action === 'open') void files.open();
+      else void files.save(action);
+    };
+    const unsubscribe = window.electronAPI?.onFileCommand?.(fileCommand);
     const key = (e: KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229 || document.querySelector('dialog[open],.modalBackdrop')) return;
+      if (e.isComposing || e.keyCode === 229 || modalOpen()) return;
       const cmd = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
+      if (cmd && !e.shiftKey && (k === 'n' || k === 'o')) {
+        e.preventDefault();
+        fileCommand(k === 'n' ? 'new' : 'open');
+        return;
+      }
       if (cmd && k === 'f') {
         e.preventDefault();
         show('search');
@@ -465,7 +479,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
       }
       if (cmd && k === 's') {
         e.preventDefault();
-        void files.save(e.shiftKey ? 'as' : 'save');
+        fileCommand(e.shiftKey ? 'as' : 'save');
         return;
       }
       if (editing(e) && cmd && (k === 'c' || k === 'x')) clipboard.current = null;
@@ -501,11 +515,13 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
     window.addEventListener('keydown', key);
     window.addEventListener('paste', onPaste);
     return () => {
+      unsubscribe?.();
       window.removeEventListener('keydown', key);
       window.removeEventListener('paste', onPaste);
     };
   });
   const tools: Actions = {
+    actors,
     graph,
     settings: () => configure(true),
     preview: (id) => openReview('check', id),
@@ -616,11 +632,6 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
   const name = files.path?.split(/[\\/]/).pop() || state.plot.title;
   return (
     <Tools.Provider value={tools}>
-      <datalist id="actors">
-        {actors.map((actor) => (
-          <option key={actor} value={actor} />
-        ))}
-      </datalist>
       {files.modal}
       {panel === 'catalog' ? (
         <CatalogPanel close={() => show(undefined)} project={files.project} />
@@ -684,11 +695,11 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
           </span>
           Plot Editor
         </strong>
-        <button onClick={files.newFile}>
+        <button title={shortcut('Ctrl+N')} onClick={files.newFile}>
           <FilePlus2 />
           新建
         </button>
-        <button onClick={() => files.open()}>
+        <button title={shortcut('Ctrl+O')} onClick={() => files.open()}>
           <FolderOpen />
           打开
         </button>
@@ -697,21 +708,21 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
           导入副本
         </button>
         <i />
-        <button title="撤回（Ctrl+Z）" disabled={!history.canUndo} onClick={() => undo()}>
+        <button title={shortcut('撤回（Ctrl+Z）')} disabled={!history.canUndo} onClick={() => undo()}>
           <Undo2 />
         </button>
-        <button title="重做（Ctrl+Shift+Z）" disabled={!history.canRedo} onClick={() => undo(true)}>
+        <button title={shortcut('重做（Ctrl+Shift+Z）')} disabled={!history.canRedo} onClick={() => undo(true)}>
           <Redo2 />
         </button>
         <span className="pathPill" title={files.path ?? undefined}>
           {files.dirty ? '● ' : ''}
           {name}
         </span>
-        <button onClick={() => files.save()}>
+        <button title={shortcut('Ctrl+S')} onClick={() => files.save()}>
           <Save />
           保存
         </button>
-        <button onClick={() => files.save('as')}>另存为</button>
+        <button title={shortcut('Ctrl+Shift+S')} onClick={() => files.save('as')}>另存为</button>
         <button className="primary" onClick={() => files.save('export')}>
           <ArrowDownToLine />
           导出可编辑流程图
@@ -798,7 +809,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
           {!project && (
             <div className="outline">
               <div className="studio-links">
-                <button onClick={() => show('search')} title="全文搜索 Ctrl+F">
+                <button onClick={() => show('search')} title={shortcut('全文搜索 Ctrl+F')}>
                   <Search />
                   全文搜索
                 </button>

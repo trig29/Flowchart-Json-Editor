@@ -3,7 +3,7 @@
  * Handles window creation and file operations
  */
 
-import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu } from 'electron';
 import * as fs from 'fs/promises';
 import { backupProject } from './backup';
 import * as path from 'path';
@@ -11,6 +11,26 @@ import { plotPath, writePlot } from './storage';
 import { deliver, type Delivery } from './delivery';
 
 let mainWindow: BrowserWindow | null = null;
+function updateMacMenu() {
+  if (process.platform !== 'darwin') return;
+  const command = (action: string) => () => mainWindow?.webContents.send('file-command', action);
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { role: 'appMenu' },
+    { label: '文件', submenu: [
+      { label: '新建', accelerator: 'Cmd+N', click: mainWindow ? command('new') : createWindow },
+      { label: '打开…', accelerator: 'Cmd+O', enabled: !!mainWindow, click: command('open') },
+      { type: 'separator' },
+      { label: '保存', accelerator: 'Cmd+S', enabled: !!mainWindow, click: command('save') },
+      { label: '另存为…', accelerator: 'Cmd+Shift+S', enabled: !!mainWindow, click: command('as') },
+      { type: 'separator' },
+      { role: 'close', label: '关闭窗口' },
+    ] },
+    { role: 'editMenu', label: '编辑' },
+    { role: 'viewMenu', label: '显示' },
+    { role: 'windowMenu', label: '窗口' },
+  ]));
+}
+
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1400,
@@ -21,6 +41,8 @@ function createWindow(): void {
       preload: path.join(__dirname, 'preload.js'),
     },
   });
+
+  updateMacMenu();
 
   // Load the React app
   const devServerUrl = process.env.VITE_DEV_SERVER_URL;
@@ -42,6 +64,7 @@ function createWindow(): void {
   });
   mainWindow.on('closed', () => {
     mainWindow = null;
+    updateMacMenu();
   });
 }
 

@@ -1,14 +1,20 @@
 # Plot Editor 2.0.0-rc.1
 
-离线 Windows x64 剧情编辑器。编剧使用画布或剧本视图写作、预演并交付一个 .plot.json。开发者用同一版本改稿、导出 JSON 和 GD，最后在游戏项目里接入事件。
+支持 macOS 和 Windows x64 的离线剧情编辑器。编剧使用画布或剧本视图写作、预演并交付一个 .plot.json。开发者用同一版本改稿、导出 JSON 和 GD，最后在游戏项目里接入事件。
 
 ## 第一次使用
 
-1. 运行安装包 `PlotEditor-2.0.0-rc.1-win-x64-Setup.exe`，或将同版本 ZIP 完整解压到新目录后运行 `PlotEditor/PlotEditor.exe`。候选版未签名。用户端无需安装 Node.js、Python 或 Godot。
-2. 左下角「使用指南」可离线阅读三份手册。点击「打开教学副本」，按 Ctrl+S 保存到自己的目录。依次试走两个选项，核对纸飞机的落点。
+1. 按系统选择版本。日常使用无需安装 Node.js、Python 或 Godot。
+   - **macOS**：解压对应架构的 ZIP，把 `PlotEditor.app` 拖到「应用程序」后打开。Apple Silicon 使用 `mac-arm64` 版。当前构建仅作本地临时签名，未做 Apple 公证，其他机器上可能遇到系统拦截。
+   - **Windows**：运行安装包 `PlotEditor-2.0.0-rc.1-win-x64-Setup.exe`，或将同版本 ZIP 完整解压到新目录后运行 `PlotEditor/PlotEditor.exe`。Windows 候选版未签名。
+2. 左下角「使用指南」可离线阅读三份手册。点击「打开教学副本」，按 ⌘S（Windows 用 Ctrl+S）保存到自己的目录。依次试走两个选项，核对纸飞机的落点。
 3. 阅读[编剧快速上手](./docs/指南/编剧快速上手.txt)、[开发者接收与合入](./docs/指南/开发者接收与合入.txt)及[迁移与恢复](./docs/指南/迁移与恢复.txt)。[教学源稿](./docs/教学剧本/source/plot_lesson.plot.json)对应 [roof.json](./docs/教学剧本/game/roof.json) 和 [plot_lesson.gd](./docs/教学剧本/game/plot_lesson.gd)。
 
 参见[发行记录](./docs/RELEASE_NOTES.md)、[验收记录表](./docs/验收记录.md)。本轮保留旧版及 M3 至 M5 试用包，工作稿请保存在程序目录之外。
+
+### Mac 快捷键
+
+下文的 Ctrl 在 Mac 上对应 ⌘。按 ⌘N 新建、⌘O 打开、⌘S 保存、⇧⌘S 另存为、⌘F 搜索、⌘Z 撤回、⇧⌘Z 重做。按住 ⌘ 点击可多选节点。关闭最后一个窗口后可点 Dock 图标重新打开，⌘Q 退出应用。
 
 ## 文件交接
 
@@ -55,7 +61,7 @@
 
 ### 环境要求
 
-- 建议 Node.js 22 或 24（本次测试使用 24）
+- 建议使用 Node.js 24（`.nvmrc`）。本机使用 Node.js 26 安装时遇到 Electron 解压不完整，若提示 `Electron failed to install correctly`，请切换到 24 后重新执行 `npm ci`。
 - npm
 
 ### 安装依赖
@@ -92,13 +98,36 @@ npm run build
 
 ## 打包与验证
 
-在 Windows x64 开发环境执行。使用 npm 安装的 Electron，生成 NSIS 需要 electron-builder 的 NSIS 工具缓存。构建脚本禁用自动发布。打包前关闭当前输出目录中正在运行的编辑器。
+打包前关闭输出目录中正在运行的编辑器。构建脚本使用本机安装的 Electron，禁用自动发布。
+
+### macOS
+
+在 Mac 上用目标架构的 Node.js 安装依赖。以下命令生成本机架构的应用，使用系统自带的 `codesign` 做本地签名并校验。
+
+```bash
+npm ci
+npm run dist:mac
+npm run test:mac
+```
+
+- 在 Apple Silicon 上，应用位于 `release/m6/mac-arm64/PlotEditor.app`，压缩包为 `release/m6/PlotEditor-2.0.0-rc.1-mac-arm64.zip`。只需生成应用时运行 `npm run pack:mac`。
+- `test:mac` 解压 ZIP 并验证签名，再用六个临时用户目录验证离线写作、交接、导出和恢复。测试会自动代选文件对话框。
+- 在 Finder 中右键点击应用，选择「显示包内容」，可在 `Contents/Resources/` 找到使用指南、教学剧本及样例。请将样例复制到工作目录后再编辑，以免自动保存改动应用包。
+
+### 通用验证
 
 | 命令 | 工作内容 |
 |---|---|
 | `npm run typecheck`、`npm test` | 类型、编译器、源稿、教学输出与备份恢复，归档测试使用系统 tar |
-| `npm run test:ui` | 构建并在无界面 Edge 中回归写作流程 |
+| `npm run test:ui` | 构建并回归写作流程，Mac 默认使用 Chrome，Windows 默认使用 Edge，可用 `PLOT_BROWSER` 指定浏览器通道 |
 | `npm run test:desktop` | 构建并验证 Electron 真实文件读写、备份和图片导出 |
+
+### Windows x64
+
+生成 NSIS 安装包需要 electron-builder 的 NSIS 工具缓存。
+
+| 命令 | 工作内容 |
+|---|---|
 | `npm run pack` | 生成 release/m6/win-unpacked |
 | `npm run trial` | 生成免安装 ZIP |
 | `npm run dist` | 同一次构建生成 release/m6/ 下的安装包和免安装 ZIP |
@@ -121,7 +150,7 @@ npm run build
 - **`tests/`**：单元、交互、桌面与样例测试
 - **`dist/`**：主进程编译输出（由 `tsc -p tsconfig.electron.json` 生成）
 - **`dist-react/`**：前端构建输出（由 Vite 生成）
-- **`release/`**：electron-builder 打包输出（安装包与 win-unpacked）
+- **`release/`**：electron-builder 打包输出（macOS 应用、Windows 安装包与免安装包）
 
 ## 常见问题（打包/运行）
 

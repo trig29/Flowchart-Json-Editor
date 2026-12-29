@@ -6,6 +6,11 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('electronAPI', {
+  onFileCommand: (callback: (action: string) => void) => {
+    const listener = (_: Electron.IpcRendererEvent, action: string) => callback(action);
+    ipcRenderer.on('file-command', listener);
+    return () => { ipcRenderer.removeListener('file-command', listener); };
+  },
   deliverEvent: (data: unknown) => ipcRenderer.invoke('deliver-event', data),
   saveFile: (data: string, suggestion: string, exclude: string[]) => ipcRenderer.invoke('save-file', data, suggestion, exclude),
   loadFile: () => ipcRenderer.invoke('load-file'),

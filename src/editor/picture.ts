@@ -106,7 +106,7 @@ export function picture(chart: Flowchart) {
     h +
     '" viewBox="' +
     [x, y, w, h].join(' ') +
-    '" font-size="14" font-family="Microsoft YaHei, sans-serif">' +
+    '" font-size="14" font-family="PingFang SC, Microsoft YaHei, sans-serif">' +
     '<defs><marker id="tip" orient="auto" markerWidth="6" markerHeight="6" refX="5" refY="3"><path d="M0 0 L6 3 L0 6Z" fill="#858eac"/></marker></defs>' +
     '<rect x="' +
     x +
