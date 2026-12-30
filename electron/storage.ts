@@ -1,5 +1,6 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
+import { checkWindowsName } from './windows';
 import { randomUUID } from 'crypto';
 
 export function plotPath(file: string) {
@@ -28,6 +29,7 @@ export async function writePlot(file: string, data: string, options: {
   exclude?: string[]; createOnly?: boolean; expected?: string;
 } = {}) {
   if (!/\.plot\.json$/i.test(file) || !validSource(data)) throw Error('只能写入 v2 流程图源文件');
+  if (process.platform === 'win32') checkWindowsName(path.basename(file));
   const target = key(file);
   if (options.exclude?.some(f => key(f) === target)) throw Error('请选择一个与原件不同的文件名');
   if (writers.has(target)) throw Error('此文件正在保存，请稍后再试');

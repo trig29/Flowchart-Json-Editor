@@ -7,6 +7,9 @@ const root=path.resolve(process.argv[2]||'.');
 async function run(){
   const browser=await chromium.launch({headless:true,channel:process.env.PLOT_BROWSER||(process.platform==='darwin'?'chrome':'msedge')});
   const p=await browser.newPage({viewport:{width:1280,height:780}});
+  const emulateWindows = process.env.PLOT_WINDOWS_UI === '1';
+  const mod = emulateWindows ? 'Control' : 'ControlOrMeta';
+  if (emulateWindows) await p.addInitScript(()=>Object.defineProperty(navigator, 'platform', {value:'Win32'}));
   const errors=[];
   p.setDefaultTimeout(4000);
   p.on('pageerror',e=>errors.push(e.message));
@@ -72,7 +75,7 @@ async function run(){
     await btn('迁移与恢复').click();
     assert.match(await dialog.innerText(),/旧版流程图/);
     const search=dialog.getByRole('searchbox');
-    await p.keyboard.press('ControlOrMeta+f');
+    await p.keyboard.press(mod+'+f');
     assert.ok(await search.evaluate(e=>e===document.activeElement));
     await search.fill('为什么预演里少了一个选项');
     await search.press('Enter');

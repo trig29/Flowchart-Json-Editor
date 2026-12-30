@@ -45,7 +45,7 @@ export const articles: Article[] = [
       ['Enter / Shift+Enter','在正文按 Enter 续写下一行，沿用说话人。Shift+Enter 在同一句内换行。输入法选字时先确认上屏。'],
       ['Tab / Shift+Tab','从说话人进入台词框，或反向移回。空行按 / 选择行类型，Esc 关闭菜单。'],
       ['Alt+↑ / Alt+↓','整行上移或下移，Mac 上用 Option 键。也可以拖动行左侧的点阵。'],
-      ['Ctrl+Z / Ctrl+Shift+Z','撤销或重做。切换文档后，每份文件保留各自的撤销记录。'],
+      ['Ctrl+Z / Ctrl+Shift+Z','撤销或重做。Windows 也支持 Ctrl + Y 重做。切换文档后，每份文件保留各自的撤销记录。'],
       ['Ctrl+S / Ctrl+Shift+S','保存或另存为。Ctrl+N 新建，Ctrl+O 打开文件。'],
       ['Ctrl+F / F1','编辑时搜索全文。F1 打开帮助中心，在帮助中心按 Ctrl+F 搜索帮助。'],
       ['← / → / Esc','预演时回到上一步、前进或退出。遇到选择先点一个选项。'],

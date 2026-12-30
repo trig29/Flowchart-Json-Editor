@@ -3,38 +3,64 @@
  * Handles window creation and file operations
  */
 
-import { app, BrowserWindow, dialog, ipcMain, Menu } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, screen } from 'electron';
 import * as fs from 'fs/promises';
 import { backupProject } from './backup';
 import * as path from 'path';
+import { checkWindowsName, windowsSuggestion } from './windows';
 import { plotPath, writePlot } from './storage';
 import { deliver, type Delivery } from './delivery';
 
 let mainWindow: BrowserWindow | null = null;
-function updateMacMenu() {
-  if (process.platform !== 'darwin') return;
-  const command = (action: string) => () => mainWindow?.webContents.send('file-command', action);
-  Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { role: 'appMenu' },
-    { label: '文件', submenu: [
-      { label: '新建', accelerator: 'Cmd+N', click: mainWindow ? command('new') : createWindow },
-      { label: '打开…', accelerator: 'Cmd+O', enabled: !!mainWindow, click: command('open') },
-      { type: 'separator' },
-      { label: '保存', accelerator: 'Cmd+S', enabled: !!mainWindow, click: command('save') },
-      { label: '另存为…', accelerator: 'Cmd+Shift+S', enabled: !!mainWindow, click: command('as') },
-      { type: 'separator' },
-      { role: 'close', label: '关闭窗口' },
-    ] },
-    { role: 'editMenu', label: '编辑' },
-    { role: 'viewMenu', label: '显示' },
-    { role: 'windowMenu', label: '窗口' },
-  ]));
+function updateMenu() {
+  const mac = process.platform === 'darwin';
+  if (!mac && process.platform !== 'win32') return;
+  // On Windows the renderer owns keyboard commands, so IME composition and
+  // modal dialogs can suppress them. Alt still exposes the native menu.
+  const fileItem = (label: string, key: string, action: string) => ({
+    label, accelerator: 'CmdOrCtrl+' + key, registerAccelerator: mac,
+    enabled: !!mainWindow || action === 'new',
+    click: () => {
+      if (mainWindow) mainWindow.webContents.send('file-command', action);
+      else if (action === 'new') createWindow();
+    },
+  });
+  const template: Electron.MenuItemConstructorOptions[] = [];
+  if (mac) template.push({ role: 'appMenu' });
+  template.push({ label: mac ? '文件' : '文件(&F)', submenu: [
+    fileItem('新建','N','new'), fileItem('打开…','O','open'),
+    { type:'separator' },
+    fileItem('保存','S','save'), fileItem('另存为…','Shift+S','as'),
+    { type:'separator' },
+    mac ? { role:'close', label:'关闭窗口' } : { role:'quit', label:'退出', accelerator:'Alt+F4' },
+  ] });
+  if (mac) {
+    template.push({ role:'editMenu', label:'编辑' }, { role:'viewMenu', label:'显示' }, { role:'windowMenu', label:'窗口' });
+  } else {
+    template.push(
+      { label:'显示(&V)', submenu:[
+        {role:'zoomIn', label:'放大'}, {role:'zoomOut', label:'缩小'},
+        {role:'resetZoom', label:'实际大小'}, {role:'togglefullscreen', label:'全屏'},
+      ] },
+      { label:'帮助(&H)', submenu:[
+        {label:'帮助中心', accelerator:'F1', registerAccelerator:false, click:()=>mainWindow?.webContents.send('file-command','help')},
+      ] },
+    );
+  }
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+function dialogPath(value: string) {
+  return process.platform === 'win32' ? windowsSuggestion(value, app.getPath('documents')) : value;
 }
 
 function createWindow(): void {
+  // Electron reports the available desktop in device-independent pixels.
+  const work = screen.getPrimaryDisplay().workAreaSize;
   mainWindow = new BrowserWindow({
-    width: 1400,
-    height: 900,
+    autoHideMenuBar: process.platform === 'win32',
+    width: Math.min(1400, work.width),
+    height: Math.min(900, work.height),
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -42,7 +68,7 @@ function createWindow(): void {
     },
   });
 
-  updateMacMenu();
+  updateMenu();
 
   // Load the React app
   const devServerUrl = process.env.VITE_DEV_SERVER_URL;
@@ -64,10 +90,11 @@ function createWindow(): void {
   });
   mainWindow.on('closed', () => {
     mainWindow = null;
-    updateMacMenu();
+    updateMenu();
   });
 }
 
+if (process.platform === 'win32') app.setAppUserModelId('com.ploteditor.desktop');
 app.whenReady().then(() => {
   createWindow();
 
@@ -98,7 +125,7 @@ ipcMain.handle('deliver-event', async (_, data: Delivery) => {
 ipcMain.handle('save-file', async (_, data: string, suggestion: string, exclude: string[]) => {
   const result = await dialog.showSaveDialog(mainWindow!, {
     filters: [{ name: '可编辑流程图 · .plot.json', extensions: ['json'] }],
-    defaultPath: suggestion,
+    defaultPath: dialogPath(suggestion),
   });
   if (result.canceled || !result.filePath) return { success: false };
   const file = plotPath(result.filePath);
@@ -186,12 +213,12 @@ ipcMain.handle('list-files', async (_, folderPath: string) => {
 // Create folder
 ipcMain.handle('create-folder', async (_, parentPath: string, folderName: string) => {
   try {
+    if (process.platform === 'win32') checkWindowsName(folderName);
     const newFolderPath = path.join(parentPath, folderName);
     await fs.mkdir(newFolderPath, { recursive: true });
     return { success: true, path: newFolderPath };
   } catch (error) {
-    console.error('Failed to create folder:', error);
-    return { success: false };
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
   }
 });
 
@@ -279,9 +306,11 @@ ipcMain.handle('rename-path', async (_, oldPath: string, newName: string) => {
       return { success: false, error: 'Invalid name' };
     }
 
+    if (process.platform === 'win32') checkWindowsName(trimmed);
     const dir = path.dirname(oldPath);
     const isJson = oldPath.toLowerCase().endsWith('.json');
     const normalizedName = /\.plot\.json$/i.test(oldPath) ? plotPath(trimmed) : isJson && !trimmed.toLowerCase().endsWith('.json') ? `${trimmed}.json` : trimmed;
+    if (process.platform === 'win32') checkWindowsName(normalizedName);
     const newPath = path.join(dir, normalizedName);
 
     if (newPath === oldPath) return { success: true, path: newPath };
@@ -307,7 +336,7 @@ ipcMain.handle('export-image', async (_, imageData: string, format: 'png' | 'svg
     filters: [
       { name: format === 'png' ? 'PNG Images' : 'SVG Images', extensions: [format] },
     ],
-    defaultPath: defaultFileName || `flowchart.${format}`,
+    defaultPath: dialogPath(defaultFileName || `flowchart.${format}`),
   });
 
   if (!result.canceled && result.filePath) {

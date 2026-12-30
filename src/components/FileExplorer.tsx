@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { inTree, joinFile } from '../domain/filePath';
 import { serializePlot } from '../domain/document';
 import { createFlowchart } from '../models/flowchart';
 
@@ -213,12 +214,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
     if (!fileName) return;
 
     try {
-      const separator = parentPath.includes('\\') ? '\\' : '/';
-      const filePath =
-        parentPath +
-        (parentPath.endsWith('/') || parentPath.endsWith('\\') ? '' : separator) +
-        fileName +
-        '.plot.json';
+      const filePath = joinFile(parentPath, fileName + '.plot.json');
       const newFlowchart = createFlowchart(fileName);
       const json = serializePlot(newFlowchart);
       const result = await window.electronAPI.saveFileToPath(filePath, json);
@@ -249,7 +245,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
     try {
       const result = await window.electronAPI.createFolder(parentPath, folderName);
       if (!result.success) {
-        alert('创建文件夹失败');
+        alert(result.error || '创建文件夹失败');
         return;
       }
 
@@ -279,7 +275,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
 
   const handleDelete = async (item: FileItem) => {
     if (!window.electronAPI?.deleteFile) return;
-    if (currentPath === item.path || currentPath?.startsWith(item.path + '\\') || currentPath?.startsWith(item.path + '/')) return alert('请先切换到其他文档');
+    if (currentPath && inTree(currentPath, item.path)) return alert('请先切换到其他文档');
     const confirmMessage = item.type === 'folder' 
       ? `确定要删除文件夹 "${item.name}" 及其所有内容吗？`
       : `确定要删除文件 "${item.name}" 吗？`;

@@ -1,0 +1,47 @@
+name: Windows x64
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build Windows installer and portable ZIP
+        run: npm run dist:win
+      - name: Compare installer with ZIP and launch packaged application
+        run: npm run test:release
+      - name: Check Electron IPC and real disk writes
+        run: node_modules/.bin/electron.cmd tests/desktop.cjs
+      - name: Check authoring, Chinese input and offline help
+        run: |
+          node tests/m10.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/help.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node --import tsx tests/ui.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PlotEditor-win-x64
+          path: |
+            release/windows/*-Setup.exe
+            release/windows/*-win-x64.zip
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error

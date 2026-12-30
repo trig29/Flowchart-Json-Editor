@@ -9,7 +9,7 @@ export interface FileItem {
 }
 
 export interface ElectronAPI {
-  onFileCommand: (callback: (action: 'new' | 'open' | 'save' | 'as') => void) => () => void;
+  onFileCommand: (callback: (action: 'new' | 'open' | 'save' | 'as' | 'help') => void) => () => void;
   deliverEvent: (data: {map:string;event:string;json:string;script:string;source?:string}) => Promise<{ success: boolean; path?: string }>;
   saveFile: (data: string, suggestion: string, exclude: string[]) => Promise<{ success: boolean; path?: string }>;
   loadFile: () => Promise<{ success: boolean; data?: string; path?: string }>;
@@ -21,7 +21,7 @@ export interface ElectronAPI {
   openProjectFolder: () => Promise<{ success: boolean; path?: string }>;
   createProjectFolder: () => Promise<{ success: boolean; path?: string }>;
   listFiles: (folderPath: string) => Promise<{ success: boolean; files?: FileItem[] }>;
-  createFolder: (parentPath: string, folderName: string) => Promise<{ success: boolean; path?: string }>;
+  createFolder: (parentPath: string, folderName: string) => Promise<{ success: boolean; path?: string; error?: string }>;
   loadFileFromPath: (filePath: string) => Promise<{ success: boolean; data?: string; path?: string }>;
   saveFileToPath: (filePath: string, data: string, expected?: string) => Promise<{ success: boolean; path?: string; error?: string }>;
   deleteFile: (filePath: string) => Promise<{ success: boolean }>;

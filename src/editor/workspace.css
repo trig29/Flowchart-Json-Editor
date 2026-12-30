@@ -218,3 +218,12 @@
   .manuscript .row-actions button.add-row,.manuscript .row-actions button.add-branch {padding:4px 6px}
   .destinations {margin-left:6px}
 }
+
+/* Keep CJK controls readable with Windows' non-overlay scrollbars and DPI scaling. */
+:root.windows {font-family:'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif}
+.windows .manuscript textarea, .windows .actor {font-family:'Microsoft YaHei UI','Segoe UI',sans-serif}
+.windows .hc-nav, .windows .fields, .windows .manuscript {scrollbar-gutter:stable}
+.windows .actor-field input {line-height:1.7}
+.windows .file-tabs, .windows .tools {scrollbar-width:thin}
+.windows .file-tabs::-webkit-scrollbar, .windows .tools::-webkit-scrollbar {height:6px}
+.windows .file-tabs::-webkit-scrollbar-thumb, .windows .tools::-webkit-scrollbar-thumb {background:#b7bfd3;border-radius:4px}

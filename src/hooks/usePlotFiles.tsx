@@ -1,3 +1,4 @@
+import { fileKey, inTree, joinFile } from '../domain/filePath';
 import { forEditing } from '../editor/graph';
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import type { Flowchart, ViewState } from '../models/types';
@@ -36,11 +37,11 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
   const [revision, refresh] = useState(0);
   const [tabs,setTabs]=useState<string[]>(()=>{try{const list=JSON.parse(localStorage.getItem('plot-tabs')||'[]');return Array.isArray(list)?list.filter(item=>typeof item==='string'):[];}catch{return [];}});
   function updateTabs(list:string[]){
-    const recent=Array.from(new Set(list)).slice(-12);
+    const recent=Array.from(new Map(list.map(file => [fileKey(file),file])).values()).slice(-12);
     setTabs(recent);
     try{localStorage.setItem('plot-tabs',JSON.stringify(recent))}catch{setNotice('无法记住标签页');}
   }
-  useEffect(()=>{if(path&&!tabs.includes(path))updateTabs([...tabs,path]);},[path]);
+  useEffect(()=>{if(path&&!tabs.some(t=>fileKey(t)===fileKey(path)))updateTabs([...tabs,path]);},[path]);
   const [session, resetCanvas] = useState(0);
   const [draftCount, count] = useState(() => drafts().length);
   const rawDisk = useRef<string>();
@@ -171,7 +172,7 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
     view.current = pos;
     setFailed(false);
     setDrafted(undefined);
-    switchDocument(chart, path, file, raw, rawDisk.current);
+    switchDocument(chart, path && fileKey(path), file && fileKey(file), raw, rawDisk.current);
     resetCanvas(n => n + 1);
     setPath(file);
     rawDisk.current = raw;
@@ -187,7 +188,7 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
     const title = (original ? basename(original).replace(/(\.plot)?\.json(\.bak)?$/i, '') : chart.plot.title)
       .replace(/[\\/:*?"<>|]/g, '_').trim() || '未命名流程图';
     const folder = project || (path && parent(path)) || (original && parent(original)) || '';
-    const suggestion = (folder ? folder.replace(/[\\/]+$/, '') + '/' : '') + title + (copy ? ' - 副本' : '') + '.plot.json';
+    const suggestion = joinFile(folder, title + (copy ? ' - 副本' : '') + '.plot.json');
     const exclude = [path, protectedPath.current, original].filter((v): v is string => !!v);
     setSaving(true);
     const result = await window.electronAPI.saveFile(data, suggestion, exclude).finally(() => setSaving(false));
@@ -246,11 +247,11 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
 
   const open = (file?: string, copy = false) => run(async () => {
     if (!window.electronAPI) throw Error('请使用桌面版打开本地文件');
-    if (file && file === path) return;
+    if (file && path && fileKey(file) === fileKey(path)) return;
     const result = file ? await window.electronAPI.loadFileFromPath(file) : await window.electronAPI.loadFile();
     if (!result.success && !file) return;
     if (!result.path || result.data === undefined) throw Error('文件读取失败');
-    if (result.path === path) {
+    if (path && fileKey(result.path) === fileKey(path)) {
       if (copy) await accept(stateRef.current, result.path, true);
       return;
     }
@@ -294,14 +295,15 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
     </SourceDialog> : null;
 
   function renamed(old: string, next: string) {
-    updateTabs(tabs.map(t=>t===old||t.startsWith(old+'\\')||t.startsWith(old+'/')?next+t.slice(old.length):t));
-    if (path && (path === old || path.startsWith(old + '\\') || path.startsWith(old + '/')))
-      setPath(next + path.slice(old.length));
+    const moved = (file: string) => inTree(file, old) ? next + file.slice(old.length) : file;
+    updateTabs(tabs.map(moved));
+    if (path) setPath(moved(path));
+    if (protectedPath.current) protectedPath.current = moved(protectedPath.current);
   }
 
   const closeTab=(file:string)=>run(async()=>{
-    const rest=tabs.filter(t=>t!==file);
-    if(path===file){await leave();activate(createFlowchart(),null);}
+    const rest=tabs.filter(t=>fileKey(t)!==fileKey(file));
+    if(path && fileKey(path)===fileKey(file)){await leave();activate(createFlowchart(),null);}
     updateTabs(rest);
   });
   return { openLesson,tabs,closeTab,path, project, session, revision, renamed, save, open, newFile, folder, modal, draftCount,

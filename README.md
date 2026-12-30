@@ -19,7 +19,7 @@
 
 1. 按系统选择版本。日常使用无需安装 Node.js、Python 或 Godot。
    - **macOS**：解压对应架构的 ZIP，把 `PlotEditor.app` 拖到「应用程序」后打开。Apple Silicon 使用 `mac-arm64` 版。当前构建仅作本地临时签名，未做 Apple 公证，其他机器上可能遇到系统拦截。
-   - **Windows**：运行安装包 `PlotEditor-2.0.0-rc.1-win-x64-Setup.exe`，或将同版本 ZIP 完整解压到新目录后运行 `PlotEditor/PlotEditor.exe`。Windows 候选版未签名。
+   - **Windows**：运行安装包 `PlotEditor-2.0.0-rc.4-win-x64-Setup.exe`，或将同版本 ZIP 完整解压到新目录后运行 `PlotEditor/PlotEditor.exe`。Windows 候选版未签名。
 2. 左下角「帮助中心」或 F1 打开离线功能手册。进入「示例剧本」打开《天台上的纸飞机》的副本，按 ⌘S（Windows 用 Ctrl+S）保存到自己的目录。依次试走两个选项，核对纸飞机的落点。
 3. 阅读[编剧快速上手](./docs/指南/编剧快速上手.txt)、[开发者接收与合入](./docs/指南/开发者接收与合入.txt)及[迁移与恢复](./docs/指南/迁移与恢复.txt)。[教学源稿](./docs/教学剧本/source/plot_lesson.plot.json)对应 [roof.json](./docs/教学剧本/game/roof.json) 和 [plot_lesson.gd](./docs/教学剧本/game/plot_lesson.gd)。
 
@@ -123,7 +123,7 @@ npm run dist:mac
 npm run test:mac
 ```
 
-- 在 Apple Silicon 上，应用位于 `release/m6/mac-arm64/PlotEditor.app`，压缩包为 `release/m6/PlotEditor-2.0.0-rc.1-mac-arm64.zip`。只需生成应用时运行 `npm run pack:mac`。
+- 在 Apple Silicon 上，应用位于 `release/m6/mac-arm64/PlotEditor.app`，压缩包为 `release/m6/PlotEditor-2.0.0-rc.4-mac-arm64.zip`。只需生成应用时运行 `npm run pack:mac`。
 - `test:mac` 解压 ZIP 并验证签名，再用六个临时用户目录验证离线写作、交接、导出和恢复。测试会自动代选文件对话框。
 - 在 Finder 中右键点击应用，选择「显示包内容」，可在 `Contents/Resources/` 找到使用指南、教学剧本及样例。请将样例复制到工作目录后再编辑，以免自动保存改动应用包。
 
@@ -137,17 +137,27 @@ npm run test:mac
 
 ### Windows x64
 
-生成 NSIS 安装包需要 electron-builder 的 NSIS 工具缓存。
+使用 64 位 Node.js 24 和 npm。使用者只需要安装包或完整解压的 ZIP。安装版按用户安装，无需提升权限。候选版没有代码签名。按 Alt 调出系统菜单，Ctrl+Y 或 Ctrl+Shift+Z 重做，F1 打开离线帮助。
+
+```powershell
+npm ci
+npm run typecheck
+npm test
+npm run dist:win
+npm run test:release
+```
 
 | 命令 | 工作内容 |
 |---|---|
-| `npm run pack` | 生成 release/m6/win-unpacked |
-| `npm run trial` | 生成免安装 ZIP |
-| `npm run dist` | 同一次构建生成 release/m6/ 下的安装包和免安装 ZIP |
-| `npm run test:trial` | 解压免安装包，在六个临时用户数据目录运行程序 |
-| `npm run test:release` | 提取安装包内的应用，逐文件对照 ZIP 后复用全套打包测试。测试机需安装完整版 7-Zip，可通过 SEVEN_ZIP 指定 7z.exe |
+| `npm run pack:win` 或 `npm run pack` | 生成 `release/windows/win-unpacked/PlotEditor.exe` 和配套资源 |
+| `npm run trial` | 生成 `release/windows/PlotEditor-2.0.0-rc.4-win-x64.zip` |
+| `npm run dist:win` 或 `npm run dist` | 生成同一份应用的 NSIS 安装包与免安装 ZIP |
+| `npm run test:trial` | 在 Windows 上解压 ZIP，在六个临时用户目录中验证离线使用 |
+| `npm run test:release` | 解出 NSIS 内的应用并逐文件对比 ZIP，校验程序架构、图标、版本、应用资源和帮助截图。Windows 验证机需安装完整版 7-Zip，可用 `SEVEN_ZIP` 指定 7z.exe |
 
-两个打包测试会将应用 PATH 限制在 Windows 系统目录，在渲染器离线模式下重新加载界面。自动代选原生文件对话框，实际读写测试副本。测试不运行安装向导。发布前另按验收表确认新机安装与实际协作。
+在 macOS 上交叉构建时，打包脚本会让 electron-builder 获取锁定版本的 Windows Electron。若已下载并校验官方 win32-x64 ZIP，可将环境变量 `PLOT_WINDOWS_DIST` 设为含 electron.exe 的解压目录。首次生成安装包还需要下载 NSIS 工具。在 macOS 上运行 `test:release` 使用系统 tar 提取应用，模拟 Windows 键盘和路径界面并执行无头回归。
+
+GitHub Actions 的 Windows x64 任务在 Windows 上运行类型、单元、界面、Electron 文件读写和打包测试。原生测试实际启动提取出的应用，以临时文件代选文件对话框。它不会运行安装向导。发布前仍需用实体中文输入法验证，并确认安装、升级和卸载体验。
 
 ## 目录结构
 

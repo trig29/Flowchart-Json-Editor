@@ -4,7 +4,7 @@ const { pipeline } = require('node:stream/promises');
 const archiver = require('archiver');
 
 async function pack() {
-  const base = path.resolve('release/m6');
+  const base = path.resolve('release/windows');
   const out = path.join(base, 'PlotEditor-'+require('../package.json').version+'-win-x64.zip');
   const archive = archiver('zip', { zlib: { level: 6 } });
   const done = pipeline(archive, fs.createWriteStream(out));

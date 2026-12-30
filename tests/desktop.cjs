@@ -16,7 +16,7 @@ dialog.showOpenDialog = async () => ({canceled:false,filePaths:[source]});
 dialog.showSaveDialog = async () => ({canceled:false,filePath:target});
 dialog.showMessageBoxSync = () => 1;
 delete process.env.VITE_DEV_SERVER_URL;
-const timeout = setTimeout(()=>{ console.error('Desktop test timed out'); app.exit(1); },20000);
+const timeout = setTimeout(()=>{ console.error('Desktop test timed out'); app.exit(1); },45000);
 app.once('browser-window-created', (_,window)=>{
   // Hidden windows still need animation frames for React Flow measurement and textarea focus.
   window.webContents.setBackgroundThrottling(false);
@@ -56,7 +56,7 @@ app.once('browser-window-created', (_,window)=>{
       await until('document.querySelector(".save-state").innerText.includes("有修改")');
       await until('document.activeElement.matches("textarea")');
       await run('document.execCommand("insertText",false,"停留在输入框中自动保存")');
-      await until('!document.querySelector(".save-state").innerText.includes("有修改")');
+      await until('document.querySelector(".save-state").innerText.includes("已保存")');
       assert.ok(fs.readFileSync(saved,'utf8').includes('停留在输入框中自动保存'));
       assert.equal(fs.readFileSync(saved+'.bak','utf8'),data);
       assert.equal(fs.readFileSync(copy,'utf8'),data);

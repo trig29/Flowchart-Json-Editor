@@ -1,3 +1,4 @@
+export const isWindows = navigator.platform.startsWith('Win');
 const isMac = navigator.platform.startsWith('Mac');
 
 export function shortcut(text: string) {

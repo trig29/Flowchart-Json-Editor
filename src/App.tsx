@@ -1,6 +1,7 @@
+import { fileKey } from './domain/filePath';
 import { readPosition, rememberPosition } from './editor/reading';
 import lesson from '../docs/教学剧本/source/plot_lesson.plot.json?raw';
-import { shortcut } from './shortcuts';
+import { isWindows, shortcut } from './shortcuts';
 import { MiniMap } from '@xyflow/react';
 import { BookOpen, Search, Map as MapIcon, Users, GitCompare } from 'lucide-react';
 import { followRoute, routeTo, type Route } from './domain/manuscript';
@@ -121,7 +122,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
   const playing = !!replay;
   const [settings, configure] = useState(false);
   const [help, showHelp] = useState(false);
-  const key = 'plot-position/' + JSON.stringify([files.path, state.plot.documentId]);
+  const key = 'plot-position/' + JSON.stringify([files.path && fileKey(files.path), state.plot.documentId]);
   const [resume] = useState(() => files.path ? readPosition(key) : {});
   const [page, switchPage] = useState(() => pages(state).find(p => p.id === resume.page)?.id ?? state.plot.event.entry);
   const [library, setLibrary] = useState(() => window.innerWidth >= 960);
@@ -516,8 +517,10 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
       e.target instanceof HTMLElement &&
       !!e.target.closest('textarea,input,select,[contenteditable=true],dialog,.modalBackdrop');
     const modalOpen = () => !!document.querySelector('dialog[open],.modalBackdrop');
-    const fileCommand = (action: 'new' | 'open' | 'save' | 'as') => {
-      if (modalOpen()) return;
+    const fileCommand = (action: 'new' | 'open' | 'save' | 'as' | 'help') => {
+      if (files.composing.current || modalOpen()) return;
+      showMenu(false);
+      if (action === 'help') { showHelp(true); return; }
       if (action === 'new') void files.newFile();
       else if (action === 'open') void files.open();
       else void files.save(action);
@@ -525,9 +528,11 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
     const unsubscribe = window.electronAPI?.onFileCommand?.(fileCommand);
     const key = (e: KeyboardEvent) => {
       if (files.composing.current || e.isComposing || e.keyCode === 229 || modalOpen()) return;
-      if (e.key === 'F1') { e.preventDefault(); showMenu(false); showHelp(true); return; }
+      if (e.key === 'F1') { e.preventDefault(); fileCommand('help'); return; }
       if (e.key === 'Escape' && menu) {showMenu(false);return;}
       if (e.key === 'Escape' && compact() && (library || inspector)) {setLibrary(false); setInspector(false); return;}
+      // AltGr produces Ctrl+Alt on some Windows keyboard layouts.
+      if (isWindows && (e.metaKey || e.altKey)) return;
       const cmd = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
       if (cmd && !e.shiftKey && (k === 'n' || k === 'o')) {
@@ -546,10 +551,12 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
         return;
       }
       if (editing(e) && cmd && (k === 'c' || k === 'x')) clipboard.current = null;
-      if (editing(e) && !(cmd && k === 'z' && !history.hasPendingChanges)) return;
-      if (cmd && k === 'z') {
+      const redoKey = isWindows && cmd && k === 'y' && !e.shiftKey;
+      const historyKey = (cmd && k === 'z') || redoKey;
+      if (editing(e) && !(historyKey && !history.hasPendingChanges)) return;
+      if (historyKey) {
         e.preventDefault();
-        undo(e.shiftKey);
+        undo(redoKey || e.shiftKey);
       } else if (script) {
         return;
       } else if (cmd && (k === 'c' || k === 'x') && s.ids.length) {
@@ -737,7 +744,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
         <button aria-expanded={menu==='project'} onClick={()=>showMenu('project')}>项目<ChevronDown/></button>
         <div className="undo-pair">
           <button title={shortcut('撤回（Ctrl+Z）')} disabled={!history.canUndo} onClick={() => undo()}><Undo2/></button>
-          <button title={shortcut('重做（Ctrl+Shift+Z）')} disabled={!history.canRedo} onClick={() => undo(true)}><Redo2/></button>
+          <button title={isWindows ? '重做（Ctrl+Y / Ctrl+Shift+Z）' : shortcut('重做（Ctrl+Shift+Z）')} disabled={!history.canRedo} onClick={() => undo(true)}><Redo2/></button>
         </div>
         <div className="document-name">
           <span className="pathPill" title={files.path ?? name}>{name}</span>
@@ -799,7 +806,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
       {(files.tabs.length > 1 || (files.tabs.length > 0 && !files.path)) && (
         <nav className="file-tabs">
           {files.tabs.map((path) => (
-            <div key={path} className={path === files.path ? 'current' : ''}>
+            <div key={path} className={files.path && fileKey(path) === fileKey(files.path) ? 'current' : ''}>
               <button aria-label={'切换文件 · ' + path} title={path} onClick={() => files.open(path)}>
                 {path
                   .split(/[\\/]/)

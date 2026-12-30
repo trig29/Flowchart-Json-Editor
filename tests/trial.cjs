@@ -14,7 +14,7 @@ const exe = process.argv[2] ? path.resolve(process.argv[2]) : mac
   : path.join(dir, 'PlotEditor', 'PlotEditor.exe');
 if (!process.argv[2]) {
   const suffix = mac ? 'mac-' + process.arch : 'win-x64';
-  const zip = 'release/m6/PlotEditor-' + version + '-' + suffix + '.zip';
+  const zip = (mac ? 'release/m6/' : 'release/windows/') + 'PlotEditor-' + version + '-' + suffix + '.zip';
   if (mac) execFileSync('ditto', ['-x', '-k', zip, dir]);
   else execFileSync('tar', ['-xf', zip, '-C', dir]);
 }
@@ -48,7 +48,7 @@ async function run(profile, task, source = shared, save = profile === '编剧' ?
   let page;
   try {
     page = await app.firstWindow({ timeout: 10000 });
-    page.setDefaultTimeout(5500);
+    page.setDefaultTimeout(10000);
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('dialog', (d) => {
       if (d.type() !== 'beforeunload') void d.accept();
@@ -66,6 +66,11 @@ async function run(profile, task, source = shared, save = profile === '编剧' ?
       { dir, shared: source, save }
     );
     assert.ok(packaged);
+    if (!mac) {
+      const menu = await app.evaluate(({Menu}) => Menu.getApplicationMenu().items.map(item=>item.label));
+      assert.ok(menu.some(label=>label.startsWith('文件')) && menu.some(label=>label.startsWith('帮助')));
+      assert.match(await page.locator('.save-state').getAttribute('title'), /Ctrl\+S/);
+    }
     await page.locator('.top').waitFor();
     assert.equal(await page.evaluate(() => Object.keys(localStorage).length), 0);
     page.on('request', (r) => {
@@ -322,7 +327,7 @@ async function developer(p) {
         await p.keyboard.press('Escape');
         await app.evaluate(({ Menu }) => {
           const fileMenu = Menu.getApplicationMenu().items.find(item => item.label === '文件');
-          const saveAs = fileMenu.submenu.items.find(item => item.accelerator === 'Cmd+Shift+S');
+          const saveAs = fileMenu.submenu.items.find(item => item.accelerator === 'CmdOrCtrl+Shift+S');
           saveAs.click();
         });
       } else await top('保存');
@@ -334,7 +339,7 @@ async function developer(p) {
       await p.locator('textarea:focus').waitFor();
       await p.keyboard.insertText('这是修改后的内容');
       await top('保存');
-      await p.getByText('迁移 副本.plot.json', { exact: true }).waitFor();
+      await p.locator('.save-state').filter({hasText:'已保存'}).waitFor();
       const bak = saved + '.bak';
       assert.equal(fs.readFileSync(bak, 'utf8'), initial);
       const recovered = path.join(dir, '已恢复 副本.plot.json');

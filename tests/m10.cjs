@@ -18,6 +18,9 @@ async function main(){
     if(u.origin !== 'https://plot.test' || !/^\/(index\.html|assets\/[\w.-]+)$/.test(u.pathname)) return route.abort();
     return route.fulfill({path:path.join(root,'dist-react',u.pathname)});
   });
+  const emulateWindows = process.env.PLOT_WINDOWS_UI === '1';
+  const mod = emulateWindows ? 'Control' : 'ControlOrMeta';
+  if (emulateWindows) await page.addInitScript(()=>Object.defineProperty(navigator, 'platform', {value:'Win32'}));
   const errors=[];
   page.on('pageerror',e=>{console.error(e);errors.push(e.message)});
   page.setDefaultTimeout(4000);
@@ -36,6 +39,13 @@ async function main(){
   try{
     await page.goto(url);await page.locator('.manuscript textarea:focus').waitFor();
     await shot('blank');
+    const win = emulateWindows || process.platform==='win32';
+    if(win) {
+      assert.ok(await page.locator('html.windows').count());
+      assert.match(await page.locator('.save-state').getAttribute('title'),/Ctrl\+S/);
+      await page.keyboard.press('Control+Alt+s');
+      assert.equal(calls,0);
+    }
     const rows=page.locator('.manuscript textarea.body');
     const ime=await page.context().newCDPSession(page);
     await ime.send('Input.imeSetComposition',{text:'yu',selectionStart:2,selectionEnd:2});
@@ -69,8 +79,14 @@ async function main(){
     await page.waitForTimeout(180);await shot('drag');
     await page.mouse.up();
     assert.equal(await rows.first().inputValue(),'再等五分钟吧。');
-    await page.keyboard.press('ControlOrMeta+z');
+    await page.keyboard.press(mod+'+z');
     assert.equal(await rows.first().inputValue(),'雨停之前，你会等我吗？');
+    if(win){
+      await page.keyboard.press('Control+y');
+      assert.equal(await rows.first().inputValue(),'再等五分钟吧。');
+      await page.keyboard.press('Control+z');
+      assert.equal(await rows.first().inputValue(),'雨停之前，你会等我吗？');
+    }
     await click('添加备注','.manuscript');
     await rows.nth(2).fill('仅自己可见的测试内容');
     await rows.nth(2).click({button:'right'});
@@ -102,7 +118,7 @@ async function main(){
     await page.locator('dialog select').selectOption({index:1});
     await click('删除整块','dialog');
     assert.equal(await opts.count(),0);assert.equal(await rows.count(),3);
-    await page.keyboard.press('ControlOrMeta+z');
+    await page.keyboard.press(mod+'+z');
     await opts.nth(1).waitFor();
 
     await header('预演');await click('下一句');await click('下一句');
@@ -110,7 +126,7 @@ async function main(){
     await page.locator('.rehearsal').getByText('那我就陪你等到最后一班车。',{exact:true}).waitFor();
     await click('上一步');await page.locator('.preview-option').last().click();await page.getByText('剧情结束',{exact:true}).waitFor();
     await click('返回编辑');
-    await page.keyboard.press('ControlOrMeta+s');await status('已保存');
+    await page.keyboard.press(mod+'+s');await status('已保存');
     const before=fs.readFileSync(source,'utf8');
     await rows.first().fill('车站的雨还没有停。');await status('有修改');
     await status('已保存');const after=fs.readFileSync(source,'utf8');
@@ -118,7 +134,7 @@ async function main(){
     assert.equal(fs.readFileSync(source+'.bak','utf8'),before);
     await header('流程图');await page.getByTitle('适应画布').click();await shot('flow');
     await page.waitForTimeout(2600);assert.equal(calls,2);await header('剧本');
-    await page.reload();await page.keyboard.press('ControlOrMeta+o');await status('已保存');
+    await page.reload();await page.keyboard.press(mod+'+o');await status('已保存');
     await rows.first().waitFor();
     assert.equal(await rows.first().inputValue(),'车站的雨还没有停。');
     assert.equal(fs.readFileSync(source+'.bak','utf8'),before);
@@ -131,7 +147,7 @@ async function main(){
       await page.keyboard.press('Escape');await page.locator('dialog').waitFor({state:'detached'});
     }
     assert.equal(calls,2);
-    await page.keyboard.press('ControlOrMeta+n');
+    await page.keyboard.press(mod+'+n');
     await page.locator('.manuscript textarea:focus').waitFor();
     await rows.first().fill('等一下。');
     await click('添加演出','.manuscript');
