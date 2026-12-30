@@ -21,7 +21,6 @@ interface ToolbarProps {
   dirty: boolean;
   title: string;
   onExportPNG: () => void;
-  onExportSVG: () => void;
   currentFilePath?: string | null;
 }
 
@@ -33,7 +32,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onSave,
   onLoad, onNew, onSaveAs, onImport, onExportSource, onRecover, draftCount, dirty, title,
   onExportPNG,
-  onExportSVG,
   currentFilePath,
 }) => {
   const fileLabel = currentFilePath ? currentFilePath.split(/[/\\]/).pop() : title;
@@ -81,7 +79,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 
       <button className="vsBtn" onClick={onSaveAs}>另存为</button>
       <button className="vsBtn" onClick={onImport} title="从源文件创建独立的可编辑副本">导入副本</button>
-      <button className="vsBtn vsBtnPrimary" onClick={onExportSource}>导出可编辑流程图</button>
+      <button className="vsBtn vsBtnPrimary" onClick={onExportSource}>导出剧本文件</button>
       <button className="vsBtn" onClick={onRecover}>恢复草稿{draftCount ? ' · ' + draftCount : ''}</button>
       <div className="toolbarSep" />
       <button
@@ -89,13 +87,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         className="vsBtn"
       >
         导出 PNG
-      </button>
-
-      <button
-        onClick={onExportSVG}
-        className="vsBtn"
-      >
-        导出 SVG
       </button>
 
       <div className="toolbarSpacer" />

@@ -11,8 +11,9 @@ export async function writing(page: Page) {
     const w = window as any;
     w.io.save = '剧本.plot.json';
     w.io.open = w.io.save;
-    w.electronAPI.exportImage = async (data: string, format: string) => {
-      w.io[format] = data;
+    w.electronAPI.exportImage = async (data: string, name: string) => {
+      w.io.png = data;
+      w.io.imageName = name;
       return { success: true };
     };
   });
@@ -100,22 +101,15 @@ export async function writing(page: Page) {
   assert.equal(await opts.first().inputValue(), '离开');
   assert.equal(await rows.nth(21).locator('textarea').inputValue(), '转身');
   await page.getByTitle('交付与导出').click();
-  await page.getByText('导出 SVG').click();
-  await page.waitForFunction(() => (window as any).io.svg?.includes('转身'));
-  await page.getByTitle('交付与导出').click();
   await page.getByText('导出 PNG').click();
   await page.waitForFunction(() => (window as any).io.png?.startsWith('data:image/png;base64,'));
   const valid = await page.evaluate(async () => {
-    const { svg, png } = (window as any).io;
-    if (/稍作停顿|待改/.test(svg)) return false;
+    const { imageName, png } = (window as any).io;
+    if (!imageName.endsWith('.png')) return false;
     const img = new Image();
     img.src = png;
     await img.decode();
-    return (
-      img.width > 200 &&
-      img.height > 500 &&
-      !new DOMParser().parseFromString(svg, 'image/svg+xml').querySelector('parsererror')
-    );
+    return img.width > 200 && img.height > 500;
   });
   assert.ok(valid);
   await page.locator('.status button').click();
@@ -183,6 +177,6 @@ export async function writing(page: Page) {
   await page.getByTitle('展开', { exact: true }).click();
   assert.equal(await rows.count(), 2);
   console.log(
-    'M2: 20 consecutive lines, paste and undo, split, merge, ports, reassignment, reopen, PNG/SVG, diagnostics and insertion passed'
+    'M2: 20 consecutive lines, paste and undo, split, merge, ports, reassignment, reopen, PNG, diagnostics and insertion passed'
   );
 }

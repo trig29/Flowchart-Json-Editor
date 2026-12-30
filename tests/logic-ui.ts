@@ -75,12 +75,10 @@ export async function logicUI(p: Page) {
   await panel.getByText('吹了一会儿风。', { exact: true }).waitFor();
   await p.getByTitle('退出预演').click();
   await p.getByTitle('交付与导出').click();
-  await click('导出游戏文件');
-  await p
-    .locator('.code-view')
-    .getByText(/roof_talk_1_1_book/)
-    .waitFor();
-  await click('返回编辑');
+  await click('导出 Word 文档');
+  await p.getByLabel('全部分支',{exact:true}).check();
+  assert.match(await p.locator('.script-preview').innerText(), /拿出书。/);
+  await click('取消');
   await p.locator('.top').getByRole('button',{name:'文件',exact:true}).click();
   await p.locator('.top').getByRole('button', { name: '新建' }).click();
   await click('项目');
@@ -119,6 +117,6 @@ export async function logicUI(p: Page) {
   assert.equal(action.graphId, result.graphs[0].id);
   assert.equal(action.actions[0].ref, result.variables[0].id);
   console.log(
-    'M4: interactive topic unlock, back, node start, item outcomes, multi-key export, settings and editing passed'
+    'M4: interactive topic unlock, back, node start, item outcomes, multi-graph Word preview, settings and editing passed'
   );
 }

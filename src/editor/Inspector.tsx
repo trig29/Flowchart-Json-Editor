@@ -417,7 +417,7 @@ export function Problems({ issues, close }: { issues: Issue[]; close: () => void
           <X />
         </button>
       </header>
-      <p>源文件随时可保存。没有后续的对白和选项会自动结束。游戏配置只在导出时检查。</p>
+      <p>源文件随时可保存。没有后续的对白和选项会自动结束。导出剧本文件和 Word 文档无需填写游戏 ID。</p>
       {!issues.length && <p>未发现基础结构问题。</p>}
       {issues.map((issue, i) => (
         <button

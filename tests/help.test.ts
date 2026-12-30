@@ -4,7 +4,6 @@ import { createExample, examples, type ExampleId } from '../src/help/examples';
 import { readV2 } from '../src/domain/document';
 import { compile } from '../src/compiler';
 import { advance } from '../src/compiler/execute';
-import { generate } from '../src/exporters/godot';
 
 function sample(id:Exclude<ExampleId,'paper'>) {
   return readV2(JSON.parse(createExample(id)));
@@ -16,8 +15,7 @@ for (const id of Object.keys(examples) as ExampleId[]) {
     assert.equal(chart.plot.title, examples[id].title);
     assert.notEqual(chart.plot.documentId,sample(id).plot.documentId);
     const result=compile(chart);
-    assert.ok(result.canExport,JSON.stringify(result.issues));
-    assert.ok(generate(result).gd.content.length);
+    assert.ok(result.validProject,JSON.stringify(result.issues));
     assert.ok(advance(result.program!).step);
   });
 }

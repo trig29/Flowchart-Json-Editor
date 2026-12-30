@@ -90,7 +90,7 @@ async function editor(page: Page, url: string) {
   await input.press('ControlOrMeta+s');
   await page.waitForFunction(()=>(window as any).io.files['第一次.plot.json'].includes('最后一行中文'));
   await page.locator('.top').getByRole('button',{name:'交付',exact:true}).click();
-  await button('导出可编辑副本').click();
+  await button('导出剧本文件').click();
   await page.waitForFunction(()=>!!(window as any).io.files['副本.plot.json']);
   assert.equal(await read('副本.plot.json'),await read('第一次.plot.json'));
   assert.equal(await page.locator('.pathPill').innerText(),'第一次.plot.json');

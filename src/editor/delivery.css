@@ -10,36 +10,17 @@
 .delivery p {
   font-size: 13px;
 }
-.delivery b {
-  color: var(--ink);
-}
-.export-tabs,
-.export-method,
 .success,
 .rehearsal header,
 .rehearsal footer,
-.rehearsal label,
-.export-method label {
+.rehearsal label {
   display: flex;
   align-items: center;
   gap: 9px;
 }
-.export-tabs {
-  flex-wrap: wrap;
-  font-size: 13px;
-}
-.export-tabs small {
-  margin-left: auto;
-}
-.export-method {
-  gap: 22px;
-  font-weight: 600;
-}
-.export-method label,
 .rehearsal label {
   cursor: pointer;
 }
-.export-method input,
 .rehearsal input {
   accent-color: var(--accent);
 }
@@ -52,50 +33,6 @@
   background: #e2f7f1;
   padding: 10px;
   border-radius: 8px;
-}
-.code-view {
-  max-height: 47vh;
-  background: #202639;
-  color: #e8eaf8;
-  overflow: auto;
-  border-radius: 10px;
-  tab-size: 4;
-  padding: 10px 0;
-}
-.code-view > div {
-  min-width: 100%;
-  width: max-content;
-  white-space: pre;
-  line-height: 24px;
-}
-.code-view code {
-  font:
-    13px/24px Consolas, Menlo,
-    'PingFang SC',
-    'Microsoft YaHei UI',
-    monospace;
-  padding-right: 16px;
-}
-.code-view button {
-  width: 50px;
-  text-align: right;
-  justify-content: flex-end;
-  padding: 3px 12px;
-  color: #929ab5;
-  font: 12px Consolas, Menlo, monospace;
-  margin-right: 9px;
-  border-right: 2px solid transparent;
-  border-radius: 0;
-}
-.code-view .linked {
-  cursor: pointer;
-}
-.code-view .linked button {
-  border-color: #8d83f9;
-  color: #cabfff;
-}
-.code-view .linked:hover {
-  background: #384063;
 }
 .rehearsal {
   position: fixed;

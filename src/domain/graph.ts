@@ -34,7 +34,7 @@ export function issueTask(issue: Issue, graph: GraphIndex) {
   const n = graph.all.get(issue.id);
   if (issue.level === '提醒' || (issue.row && n && lines(n).some(r =>
     r.id === issue.row && r.kind === 'comment'))) return '创作提醒';
-  if (issue.field) return '游戏导出';
+  if (issue.field) return '游戏配置';
   return '预演';
 }
 

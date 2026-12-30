@@ -1,4 +1,3 @@
-export type ScriptFormat = 'docx' | 'txt';
 export interface ScriptParagraph {
   kind: 'dialogue' | 'stage' | 'comment' | 'option' | 'direction';
   label?: string;

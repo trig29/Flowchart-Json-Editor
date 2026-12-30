@@ -46,10 +46,11 @@ export async function studioUI(p: Page) {
   await p.locator('.rehearsal').getByText('调频测试开始。', { exact: true }).waitFor();
   await p.getByTitle('退出预演').click();
   await p.getByTitle('交付与导出').click();
-  await click('导出游戏文件');
+  await click('导出 Word 文档');
+  assert.ok(await p.getByLabel('当前阅读路径').isDisabled());
   for (const text of ['调频测试开始。', '频率定在九十七点三。', '台标在闪。'])
-    await p.locator('.code-view').getByText(text, { exact: false }).waitFor();
-  await click('返回编辑');
+    await p.locator('.script-preview').getByText(text, { exact: false }).waitFor();
+  await click('取消');
   await click('项目');
   await click('版本对比');
   await p.evaluate(() => {
@@ -95,16 +96,13 @@ export async function studioUI(p: Page) {
   await panel.getByText('这里有回声。', { exact: true }).waitFor();
   await p.getByTitle('退出预演').click();
   await p.getByTitle('交付与导出').click();
-  await click('导出游戏文件');
-  await p.locator('.handoff summary').click();
-  await p.locator('.handoff').getByText('S012', { exact: true }).waitFor();
-  assert.doesNotMatch(await p.locator('.handoff').innerText(), /核对走廊环境音淡出时间/);
-  await click('hall_echo.gd');
-  await p
-    .locator('.code-view')
-    .getByText(/continue_dialogue.*AUTOMATIC/)
-    .waitFor();
-  await click('返回编辑');
+  await click('导出 Word 文档');
+  const excerpt = p.locator('.script-preview');
+  assert.match(await excerpt.innerText(), /这里章桐转身看向何云销/);
+  await p.getByLabel('包含演出').uncheck();
+  await p.getByLabel('包含备注').uncheck();
+  assert.doesNotMatch(await excerpt.innerText(), /核对走廊环境音淡出时间|这里章桐转身看向何云销/);
+  await click('取消');
   await click('项目');
   await click('角色与物品');
   await click('添加物品');

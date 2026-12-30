@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { compile } from '../src/compiler';
 import { readV2, serializePlot } from '../src/domain/document';
-import { generate } from '../src/exporters/godot';
 import { advance } from '../src/preview/player';
 import { createFlowchart } from '../src/models/flowchart';
 import { insert, line, link, patch, setLines } from '../src/editor/graph';
@@ -24,21 +23,15 @@ function linear(text: string) {
 }
 function build(c: Flowchart) {
   const result = compile(c);
-  assert.ok(result.canExport, JSON.stringify(result.issues));
-  return generate(result);
+  assert.ok(result.validProject, JSON.stringify(result.issues));
+  return result.program!;
 }
 
-test('M3 天台 JSON 和 GD 与手写目标逐字节一致，行号回到原文', () => {
+test('预演保留源行定位，排版不改变剧情，调整选项顺序保留返回编号', () => {
   const c = roof();
-  const files = build(c);
-  for (const f of Object.values(files)) assert.equal(f.content, fixture('expected/' + f.name));
-  for (const [f, pattern, row] of [
-    [files.json, 'content', 'a'],
-    [files.gd, 'TODO', 'turn'],
-  ] as const) {
-    const i = f.content.split('\n').findIndex((l) => l.includes(pattern));
-    assert.equal(f.locations[i]?.row, row);
-  }
+  const program = build(c);
+  const steps = program.sections[0].steps;
+  assert.equal(steps.find(s => s.kind === 'stage')?.source.row, 'turn');
   assert.deepEqual(
     build(
       arrange({
@@ -47,12 +40,13 @@ test('M3 天台 JSON 和 GD 与手写目标逐字节一致，行号回到原文'
         edges: [...c.edges].reverse(),
       })
     ),
-    files
+    program
   );
   const swapped = build(patch(c, 'answer', { optionOrder: ['b', 'a'] }));
-  assert.equal(swapped.gd.content, files.gd.content);
+  const choice = swapped.sections[0].steps.find(s => s.kind === 'choice');
+  assert.ok(choice?.kind === 'choice');
   assert.deepEqual(
-    JSON.parse(swapped.json.content).roof_talk_5[0][4].choices.map((b: any) => b.id),
+    choice.branches.map(b => b.value),
     [2, 1]
   );
 });
@@ -65,37 +59,26 @@ test('开场、连续、句间及尾声演出只在需要时暂停，备注永�
   const rows = n.rows!;
   rows[2].text = '回头\r\nreturn\n\t# "🕊"\\\u2028fail_event("x")';
   rows.splice(3, 0, line('comment', '创作秘闻'), line('comment', '注意灯光\rreturn'));
-  const { json, gd } = build(chart);
-  assert.equal(json.name, 'preroof_f3.5.json');
-  assert.deepEqual(JSON.parse(json.content).test[0], [
-    { actor: '甲', line: '开头' },
-    { pause_flag: true },
-    { actor: '乙', line: '中间' },
-    { pause_flag: true },
-    { actor: '', line: '散场' },
-    { end_flag: true },
+  const program = build(chart);
+  const steps = program.sections.flatMap(s => s.steps).filter(s => s.kind !== 'visit');
+  assert.deepEqual(steps.map(s => s.kind), [
+    'stage', 'dialogue', 'stage', 'stage', 'dialogue', 'stage', 'dialogue', 'stage',
   ]);
-  assert.equal(gd.content.match(/TODO 演出/g)?.length, 5);
-  assert.equal(gd.content.match(/await continue_dialogue/g)?.length, 2);
-  assert.ok(gd.content.indexOf('进场') < gd.content.indexOf('play_dialogue'));
-  assert.ok(gd.content.indexOf('离开') > gd.content.lastIndexOf('continue_dialogue'));
-  assert.doesNotMatch(gd.content + json.content, /创作秘闻|keep_ui_open|resume_bgm/);
-  assert.doesNotMatch(gd.content + json.content, /注意灯光/);
-  assert.doesNotMatch(gd.content, /^\s*fail_event\("x"\)/m);
-  assert.equal(gd.content.match(/if not is_event_running/g)?.length, 3);
+  assert.doesNotMatch(JSON.stringify(program), /创作秘闻|注意灯光/);
 });
 
-test('暂停后立刻选择，从继续调用取值，分支首尾纯演出不生成空块', () => {
+test('暂停后立刻选择，纯演出分支可预演', () => {
   const c = roof(),
     q = node(c, 'q');
   const before = setLines(c, q, q.rows!.slice(0, 3));
   const branch = setLines(before, node(before, 'left'), [line('stage', '左侧转身')]);
-  const { json, gd } = build(branch);
-  const blocks = JSON.parse(json.content).roof_talk_5;
-  assert.ok(blocks[0][3].choose_flag);
-  assert.equal(blocks.length, 2);
-  assert.match(gd.content, /var answer := await continue_dialogue\(\)/);
-  assert.match(gd.content, /1:\s+# TODO 演出：左侧转身/);
+  const p = build(branch);
+  const stage = advance(p, advance(p, advance(p)));
+  assert.equal(stage.step?.kind, 'stage');
+  const choice = advance(p, stage);
+  assert.equal(choice.step?.kind, 'choice');
+  const left = advance(p, choice, 1);
+  assert.ok(left.step?.kind === 'stage' && left.step.text === '左侧转身');
 });
 
 test('选择开场、返回话题、明确结束及两个选项共享同一段', () => {
@@ -104,14 +87,7 @@ test('选择开场、返回话题、明确结束及两个选项共享同一段',
   const common = link(link(qRemoved, 'a', 'left'), 'b', 'left');
   const loop = link(common, 'left', 'answer');
   const c = link(loop, 'b', undefined, true);
-  const { gd, json } = build(c);
-  assert.match(gd.content, /while is_event_running\(\):/);
-  assert.match(gd.content, /fail_event\("无效的剧情索引"\)/);
-  const blocks = JSON.parse(json.content).roof_talk_5;
-  assert.equal(blocks.length, 2);
-  assert.ok(blocks[0][0].choose_flag);
-  assert.doesNotMatch(json.content, /pause_flag/);
-  const p = compile(c).program!;
+  const p = build(c);
   const start = advance(p);
   const line = advance(p, start, 1);
   assert.equal(line.step?.source.id, 'left');
@@ -120,18 +96,18 @@ test('选择开场、返回话题、明确结束及两个选项共享同一段',
   assert.equal(advance(p, back, 2).step, undefined);
   assert.throws(() => advance(p, back, 3), /无效/);
   const shared = build(common);
-  assert.equal(shared.gd.content.match(/await play_dialogue\(1\)/g)?.length, 1);
-  assert.equal(shared.gd.content.match(/step = 1/g)?.length, 2);
+  const choice = advance(shared);
+  assert.equal(advance(shared, choice, 1).section, advance(shared, choice, 2).section);
 });
 
-test('草稿可保存，缺 ID 可预演，未连线选项自然结束，命名错误和纯逻辑环阻止游戏交付', () => {
+test('草稿可保存，缺 ID 可预演，未连线选项自然结束，命名错误和纯逻辑环未通过项目检查', () => {
   const c = roof();
   c.plot.event.name = '';
   assert.ok(compile(c).program);
-  assert.throws(() => generate(compile(c)), /修复/);
+  assert.equal(compile(c).validProject, false);
   for (const name of ['../secret', 'con', 'A-B', 'nul']) {
     c.plot.event.name = name;
-    assert.equal(compile(c).canExport, false);
+    assert.equal(compile(c).validProject, false);
   }
   c.plot.event.name = 'roof_talk_5';
   const disconnected = link(c, 'a');
@@ -181,17 +157,19 @@ test('直接选项与无出口交互环可预演，选项 ID 稳定，循环提�
   merged.plot.nextChoice['group:q'] = 3;
   const loop = link(link(merged, 'left', 'q'), 'right', 'q');
   const r = compile(loop);
-  assert.ok(r.canExport);
+  assert.ok(r.validProject);
   assert.ok(r.issues.some((i) => i.id === 'q' && i.message.includes('无法到达结束')));
-  assert.match(generate(r).gd.content, /while is_event_running/);
+  assert.ok(r.program);
 });
 
 test('顺序跳转使用独立播放索引，不产生暂停或分支调度', () => {
   const { chart, id } = linear('旁白：门开了。');
   const jump = insert(chart, 'jump', pos, id);
   const b = insert(jump.chart, 'passage', pos, jump.id, undefined, parseScript('章桐：进来吧。'));
-  const { json, gd } = build(link(b.chart, b.id, chart.nodes.find((n) => n.tag === 'end')!.id));
-  assert.equal(JSON.parse(json.content).test.length, 2);
-  assert.doesNotMatch(gd.content, /while|continue_dialogue/);
-  assert.ok(gd.content.includes('play_dialogue(0)') && gd.content.includes('play_dialogue(1)'));
+  const p = build(link(b.chart, b.id, chart.nodes.find((n) => n.tag === 'end')!.id));
+  const first = advance(p);
+  const second = advance(p, first);
+  assert.notEqual(first.section, second.section);
+  assert.equal(second.step?.source.id, b.id);
+  assert.equal(advance(p, second).step, undefined);
 });

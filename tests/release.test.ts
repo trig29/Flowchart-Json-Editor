@@ -9,13 +9,12 @@ import { backupProject } from '../electron/backup';
 import { readV2 } from '../src/domain/document';
 import { compile } from '../src/compiler';
 import { advance } from '../src/compiler/execute';
-import { generate } from '../src/exporters/godot';
 
-test('教学稿两条分支在落点汇合，生成文件与随包范例一致', async () => {
+test('教学稿两条分支在落点汇合', async () => {
   const base = 'docs/教学剧本/';
   const c = readV2(JSON.parse(await readFile(base + 'source/plot_lesson.plot.json', 'utf8')));
   const result = compile(c);
-  assert.ok(result.canExport);
+  assert.ok(result.validProject);
   const p = result.program!;
   const first = advance(p);
   const stage = advance(p, first);
@@ -32,12 +31,6 @@ test('教学稿两条分支在落点汇合，生成文件与随包范例一致',
     assert.ok(final.step?.kind === 'dialogue' && final.step.text === '纸飞机绕了半圈，落在两人脚边。');
     assert.equal(advance(p, final).step, undefined);
   }
-  const { json, gd } = generate(result);
-  for (const file of [json, gd]) {
-    assert.equal(file.content, (await readFile(base + 'game/' + file.name, 'utf8')).replace(/\r\n/g, '\n'));
-    assert.doesNotMatch(file.content, /只随源稿交付|两条分支在这里汇合，风声只播放一次/);
-  }
-  assert.match(gd.content, /play_dialogue\(0\)[\s\S]+TODO 演出：.*\[S001\][\s\S]+continue_dialogue\(\)/);
 });
 
 test('项目备份不会相互覆盖，解压中文路径及上一版后可继续打开', async (t) => {
@@ -67,7 +60,7 @@ test('项目备份不会相互覆盖，解压中文路径及上一版后可继�
     const data = await readFile(file, 'utf8');
     assert.equal(data, i ? changed : original);
     assert.equal(await readFile(file + '.bak', 'utf8'), original);
-    assert.ok(compile(readV2(JSON.parse(data))).canExport);
+    assert.ok(compile(readV2(JSON.parse(data))).validProject);
   }
   assert.equal((await readdir(join(folder, 'backups'))).length, 2);
 });

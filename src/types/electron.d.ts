@@ -1,4 +1,4 @@
-import type { ScriptDocument, ScriptFormat } from './scriptExport';
+import type { ScriptDocument } from './scriptExport';
 /**
  * Type definitions for Electron API exposed via preload
  */
@@ -11,13 +11,11 @@ export interface FileItem {
 
 export interface ElectronAPI {
   onFileCommand: (callback: (action: 'new' | 'open' | 'save' | 'as' | 'help') => void) => () => void;
-  exportScript: (doc: ScriptDocument, format: ScriptFormat) => Promise<{success: boolean; path?: string}>;
-  deliverEvent: (data: {map:string;event:string;json:string;script:string;source?:string}) => Promise<{ success: boolean; path?: string }>;
+  exportScript: (doc: ScriptDocument) => Promise<{success: boolean; path?: string}>;
   saveFile: (data: string, suggestion: string, exclude: string[]) => Promise<{ success: boolean; path?: string }>;
   loadFile: () => Promise<{ success: boolean; data?: string; path?: string }>;
   exportImage: (
     imageData: string,
-    format: 'png' | 'svg',
     defaultFileName?: string
   ) => Promise<{ success: boolean; path?: string }>;
   openProjectFolder: () => Promise<{ success: boolean; path?: string }>;

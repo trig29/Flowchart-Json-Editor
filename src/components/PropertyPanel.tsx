@@ -407,7 +407,7 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({
         <input placeholder="可稍后填写，如 roof_talk_5" value={plot.event.name}
           onChange={e => onPlotChange({ ...plot, event: { ...plot.event, name: e.target.value } })} />
       </label>
-      <p>选中节点或连线即可修改属性。交给他人继续编辑时，选择「导出可编辑流程图」。</p>
+      <p>选中节点或连线即可修改属性。交给他人继续编辑时，选择「导出剧本文件」。</p>
     </section>
   );
 };

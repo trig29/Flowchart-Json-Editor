@@ -10,7 +10,7 @@ import { readV2 } from '../src/domain/document';
 import { indexGraph } from '../src/domain/graph';
 import { routeTo } from '../src/domain/manuscript';
 import { scriptDocument, scriptTimestamp } from '../src/exporters/script';
-import { saveScript, scriptBytes } from '../electron/scriptExport';
+import { saveScript } from '../electron/scriptExport';
 
 const graph = (name: string) => indexGraph(readV2(JSON.parse(readFileSync('tests/fixtures/' + name + '.plot.json','utf8'))));
 const defaults = { stage:true, comment:false };
@@ -70,14 +70,14 @@ test('嵌套分支合流后回到父级缩进，外层合流回到正文，不�
   assert.equal(paragraphs[paragraphs.length-1].branch,undefined);
 });
 
-test('DOCX 复现简洁剧本样式，TXT 保留分支缩进，补后缀不覆盖文件', async () => {
+test('DOCX 复现简洁剧本样式，补后缀不覆盖文件', async () => {
   const dir = await mkdtemp(join(tmpdir(),'剧本文本-'));
   try {
     const g = graph('天台改稿');
     g.all.get('q')!.rows![0].text = '雨 < 风 & 雪 > 🌧\r\n\t等一等。\x00';
     const doc = scriptDocument(g, defaults);
     const base = join(dir,'第一 幕');
-    const file = await saveScript(base, doc, 'docx');
+    const file = await saveScript(base, doc);
     assert.equal(file,base + '.docx');
     const unpack = (entry:string) => execFileSync(path7za,['x','-so',file,entry],{encoding:'utf8',windowsHide:true});
     const body = unpack('word/document.xml');
@@ -97,16 +97,11 @@ test('DOCX 复现简洁剧本样式，TXT 保留分支缩进，补后缀不覆�
     assert.match(styles,/w:styleId="Subtitle"[\s\S]*?<w:sz w:val="18"/);
     assert.match(styles,/<w:i\/><w:color w:val="5B626C"/);
     const before = await readFile(file);
-    await assert.rejects(saveScript(base,{...doc,title:'改名'},'docx'), /EEXIST/);
+    await assert.rejects(saveScript(base,{...doc,title:'改名'}), /EEXIST/);
     assert.deepEqual(await readFile(file),before);
-    const txt = await saveScript(base,doc,'txt');
-    assert.deepEqual(await readFile(txt),await scriptBytes(doc,'txt'));
-    const plain=await readFile(txt,'utf8');
     assert.equal(scriptTimestamp(new Date(2026,0,2,3,4,5)),'生成时间　2026-01-02 03:04:05');
-    assert.ok(plain.startsWith('\uFEFF天台第五次交谈\r\n\r\n'+doc.timestamp+'\r\n\r\n\r\n'));
-    assert.match(plain,/　　选项一　我只是好奇。\r\n　　何云销：风太大了。/);
-    await saveScript(txt,{...doc,title:'新标题'},'txt');
-    assert.match(await readFile(txt,'utf8'), /^\uFEFF新标题/);
+    await saveScript(file,{...doc,title:'新标题'});
+    assert.match(unpack('word/document.xml'), /新标题/);
   } finally {
     await rm(dir,{recursive:true,force:true});
   }

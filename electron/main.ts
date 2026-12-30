@@ -6,12 +6,11 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, screen } from 'electron';
 import * as fs from 'fs/promises';
 import { saveScript } from './scriptExport';
-import type { ScriptDocument, ScriptFormat } from '../src/types/scriptExport';
+import type { ScriptDocument } from '../src/types/scriptExport';
 import { backupProject } from './backup';
 import * as path from 'path';
 import { checkWindowsName, windowsSuggestion } from './windows';
 import { plotPath, writePlot } from './storage';
-import { deliver, type Delivery } from './delivery';
 
 let mainWindow: BrowserWindow | null = null;
 function updateMenu() {
@@ -113,33 +112,21 @@ app.on('window-all-closed', () => {
   }
 });
 
-ipcMain.handle('export-script', async (_, doc: ScriptDocument, format: ScriptFormat) => {
-  if (format !== 'docx' && format !== 'txt') throw Error('剧本格式无效');
+ipcMain.handle('export-script', async (_, doc: ScriptDocument) => {
   const stem = Array.from(doc.title.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')).slice(0, 48).join('');
-  const name = format === 'docx' ? 'Word 文档' : '纯文本';
   const result = await dialog.showSaveDialog(mainWindow!, {
-    title: '导出文本剧本',
-    filters: [{ name, extensions: [format] }],
-    defaultPath: dialogPath(stem + '-' + (doc.scope === '当前阅读路径' ? '当前路径' : '全部分支') + '.' + format),
+    title: '导出 Word 文档',
+    filters: [{ name: 'Word 文档', extensions: ['docx'] }],
+    defaultPath: dialogPath(stem + '-' + (doc.scope === '当前阅读路径' ? '当前路径' : '全部分支') + '.docx'),
   });
   if (result.canceled || !result.filePath) return { success: false };
-  return { success: true, path: await saveScript(result.filePath, doc, format) };
-});
-
-ipcMain.handle('deliver-event', async (_, data: Delivery) => {
-  const result = await dialog.showOpenDialog(mainWindow!, {
-    title: data.source === undefined ? '选择游戏文件的上级目录' : '选择完整交付包的保存目录',
-    properties: ['openDirectory', 'createDirectory'],
-  });
-  if (result.canceled || !result.filePaths.length) return {success:false};
-  const path = await deliver(result.filePaths[0], data);
-  return {success:true,path};
+  return { success: true, path: await saveScript(result.filePath, doc) };
 });
 
 // IPC handlers for file operations
 ipcMain.handle('save-file', async (_, data: string, suggestion: string, exclude: string[]) => {
   const result = await dialog.showSaveDialog(mainWindow!, {
-    filters: [{ name: '可编辑流程图 · .plot.json', extensions: ['json'] }],
+    filters: [{ name: '剧本文件 · .plot.json', extensions: ['json'] }],
     defaultPath: dialogPath(suggestion),
   });
   if (result.canceled || !result.filePath) return { success: false };
@@ -346,23 +333,17 @@ ipcMain.handle('rename-path', async (_, oldPath: string, newName: string) => {
   }
 });
 
-ipcMain.handle('export-image', async (_, imageData: string, format: 'png' | 'svg', defaultFileName?: string) => {
+ipcMain.handle('export-image', async (_, imageData: string, defaultFileName?: string) => {
+  if (!imageData.startsWith('data:image/png;base64,')) throw Error('PNG 图片格式无效');
   const result = await dialog.showSaveDialog(mainWindow!, {
-    filters: [
-      { name: format === 'png' ? 'PNG Images' : 'SVG Images', extensions: [format] },
-    ],
-    defaultPath: dialogPath(defaultFileName || `flowchart.${format}`),
+    title: '导出 PNG',
+    filters: [{ name: 'PNG 图片', extensions: ['png'] }],
+    defaultPath: dialogPath(defaultFileName || 'flowchart.png'),
   });
 
   if (!result.canceled && result.filePath) {
-    if (format === 'png') {
-      // PNG: imageData is base64 data URL
-      const base64Data = imageData.replace(/^data:image\/png;base64,/, '');
-      await fs.writeFile(result.filePath, base64Data, 'base64');
-    } else {
-      // SVG: imageData is SVG string
-      await fs.writeFile(result.filePath, imageData, 'utf-8');
-    }
+    const base64Data = imageData.slice('data:image/png;base64,'.length);
+    await fs.writeFile(result.filePath, base64Data, 'base64');
     return { success: true, path: result.filePath };
   }
 

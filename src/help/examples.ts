@@ -12,7 +12,7 @@ export const examples = {
   chat: { title: '聊点什么', topic: '只选一次、循环与跨图', task: '聊完一个话题后回到选择，刚才的话题会消失。两个都聊过才会出现「问明天的事」，告别会切换到另一张图。' },
   key: { title: '遗失的钥匙', topic: '物品与模拟背包', task: '先空手试一次，再勾选「天台钥匙」并重演。试着出示其他物品，再回退并出示目标物品。' },
   radio: { title: '广播结束之前', topic: '自动播放与句内提示', task: '留意第一句的 bell 提示。两句对白自动推进，遇到演出行仍会停下来等你点「继续」。' },
-  paper: { title: '天台上的纸飞机', topic: '完整交接练习', task: '对照两条分支的落点，再从「交付」预览游戏文件。点带标记的代码行，可以回到原文。' },
+  paper: { title: '天台上的纸飞机', topic: '完整交接练习', task: '从「交付」选择「导出 Word 文档」，预览全部分支，检查汇合后的句子是否只出现一次。' },
 } as const;
 export type ExampleId = keyof typeof examples;
 

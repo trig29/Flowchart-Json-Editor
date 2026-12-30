@@ -11,12 +11,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('file-command', listener);
     return () => { ipcRenderer.removeListener('file-command', listener); };
   },
-  exportScript: (doc: unknown, format: string) => ipcRenderer.invoke('export-script', doc, format),
-  deliverEvent: (data: unknown) => ipcRenderer.invoke('deliver-event', data),
+  exportScript: (doc: unknown) => ipcRenderer.invoke('export-script', doc),
   saveFile: (data: string, suggestion: string, exclude: string[]) => ipcRenderer.invoke('save-file', data, suggestion, exclude),
   loadFile: () => ipcRenderer.invoke('load-file'),
-  exportImage: (imageData: string, format: 'png' | 'svg', defaultFileName?: string) =>
-    ipcRenderer.invoke('export-image', imageData, format, defaultFileName),
+  exportImage: (imageData: string, defaultFileName?: string) =>
+    ipcRenderer.invoke('export-image', imageData, defaultFileName),
   openProjectFolder: () => ipcRenderer.invoke('open-project-folder'),
   createProjectFolder: () => ipcRenderer.invoke('create-project-folder'),
   listFiles: (folderPath: string) => ipcRenderer.invoke('list-files', folderPath),

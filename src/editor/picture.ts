@@ -16,7 +16,7 @@ const palette = {
   option: '#a5600a',
 };
 export function picture(chart: Flowchart) {
-  // Filter before layout so both PNG and SVG omit notes, including legacy comment nodes.
+  // Filter before layout so the PNG omits notes, including legacy comment nodes.
   const nodes = chart.nodes.map(n => ({
     ...n,
     folded: false,
@@ -130,28 +130,25 @@ export function picture(chart: Flowchart) {
   return { w, h, svg };
 }
 
-export async function exportPicture(chart: Flowchart, format: 'svg' | 'png') {
+export async function exportPicture(chart: Flowchart) {
   const { w, h, svg } = picture(chart);
-  let data = svg;
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
   try {
-    if (format === 'png') {
-      const image = new Image();
-      image.src = url;
-      await image.decode();
-      const canvas = document.createElement('canvas');
-      const ratio = Math.min(2, 16000 / w, 16000 / h, Math.sqrt(32_000_000 / w / h));
-      canvas.width = Math.ceil(w * ratio);
-      canvas.height = Math.ceil(h * ratio);
-      canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
-      data = canvas.toDataURL('image/png');
-      if (!data.startsWith('data:image/png')) throw Error('画布过大，请改用 SVG');
-    }
-    const name = (chart.plot.title.replace(/[\\/:*?"<>|]/g, '_') || '流程图') + '.' + format;
-    if (window.electronAPI) await window.electronAPI.exportImage(data, format, name);
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    const ratio = Math.min(2, 16000 / w, 16000 / h, Math.sqrt(32_000_000 / w / h));
+    canvas.width = Math.ceil(w * ratio);
+    canvas.height = Math.ceil(h * ratio);
+    canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const data = canvas.toDataURL('image/png');
+    if (!data.startsWith('data:image/png')) throw Error('画布过大，请缩小当前对白图后重试');
+    const name = (chart.plot.title.replace(/[\\/:*?"<>|]/g, '_') || '流程图') + '.png';
+    if (window.electronAPI) await window.electronAPI.exportImage(data, name);
     else {
       const a = document.createElement('a');
-      a.href = format === 'png' ? data : url;
+      a.href = data;
       a.download = name;
       a.click();
     }

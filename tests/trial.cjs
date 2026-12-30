@@ -60,7 +60,9 @@ async function run(profile, task, source = shared, save = profile === '编剧' ?
           canceled: false,
           filePaths: [options.properties.includes('openDirectory') ? p.dir : p.shared],
         });
-        dialog.showSaveDialog = async () => ({ canceled: false, filePath: p.save });
+        dialog.showSaveDialog = async (_, options) => ({
+          canceled: false, filePath: options.filters[0].extensions.includes('docx') ? p.save + '.docx' : p.save,
+        });
         dialog.showMessageBoxSync = () => 1;
         return app.isPackaged;
       },
@@ -133,11 +135,8 @@ async function writer(p) {
   await p.locator('.rehearsal').waitFor();
   await p.getByTitle('退出预演').click();
   await p.getByTitle('交付与导出').click();
-  await button(p, '导出游戏文件').click();
-  await p.getByText('导出前检查').waitFor();
-  await button(p, '返回编辑').click();
-  await p.getByTitle('交付与导出').click();
-  await button(p, '导出可编辑副本').click();
+  assert.deepEqual(await p.locator('.app-menu button').allTextContents(), ['导出剧本文件', '导出 Word 文档', '导出 PNG']);
+  await button(p, '导出剧本文件').click();
   await p.getByText(/已导出副本/).waitFor();
 }
 async function developer(p) {
@@ -182,45 +181,14 @@ async function developer(p) {
   await panel.getByText('为什么突然问这个？', { exact: true }).waitFor();
   await p.getByTitle('退出预演').click();
   await p.getByTitle('交付与导出').click();
-  await button(p, '导出游戏文件').click();
-  await button(p, 'roof_talk_5.gd').click();
-  await p.screenshot({ path: '.cache/delivery.png' });
-  await p
-    .locator('.code-view')
-    .getByText(/TODO 演出/)
-    .click();
-  await rows.nth(2).locator('textarea:focus').waitFor();
-  await p.getByTitle('交付与导出').click();
-  await button(p, '导出游戏文件').click();
-  await button(p, '保存游戏文件').click();
+  await button(p, '导出 Word 文档').click();
+  await p.locator('.script-preview').getByText(/这里章桐转身看向何云销/).waitFor();
+  await button(p.locator('dialog'), '导出 Word 文档').click();
   await p.locator('.success').waitFor();
-  const saved = path.join(dir, 'roof_talk_5');
-  const script = fs.readFileSync(path.join(saved, 'roof_talk_5.gd'), 'utf8');
-  const json = fs.readFileSync(path.join(saved, 'roof.json'), 'utf8');
-  assert.match(script, /TODO 演出：这里章桐转身看向何云销 \[S001\]/);
-  assert.deepEqual(
-    JSON.parse(json).roof_talk_5[0][4].choices.map((b) => b.id),
-    [2, 1]
-  );
-  const handwritten = path.join(saved, 'roof_talk_5.gd');
-  fs.appendFileSync(handwritten, '# 手工补写的演出');
-  await button(p, '保存游戏文件').click();
-  await p.locator('.success').filter({ hasText: '(2)' }).waitFor();
-  assert.ok(fs.readFileSync(handwritten, 'utf8').endsWith('# 手工补写的演出'));
-  assert.equal(fs.readFileSync(path.join(dir, 'roof_talk_5 (2)', 'roof_talk_5.gd'), 'utf8'), script);
-  await button(p, '返回编辑').click();
-  await p.getByTitle('交付与导出').click();
-  await button(p, '导出完整交付包').click();
-  await button(p, '保存交付包').click();
-  await p.locator('.success').waitFor();
-  const unzip = (entry) =>
-    execFileSync(path7za, ['x', '-so', path.join(dir, 'roof_talk_5.zip'), entry], { encoding: 'utf8', windowsHide: true });
-  assert.equal(unzip('game/roof.json'), json);
-  assert.equal(unzip('game/roof_talk_5.gd'), script);
-  assert.deepEqual(
-    JSON.parse(unzip('source/roof_talk_5.plot.json')).graph,
-    JSON.parse(fs.readFileSync(copy, 'utf8')).graph
-  );
+  const body = execFileSync(path7za, ['x', '-so', copy + '.docx', 'word/document.xml'], { encoding: 'utf8', windowsHide: true });
+  assert.match(body, /等风停了再说吧。/);
+  assert.match(body, /风太大了。/);
+  await button(p, '完成').click();
 }
 (async () => {
   await run('编剧', writer);
@@ -240,15 +208,10 @@ async function developer(p) {
       assert.equal(await panel.locator('.preview-option').count(), 3);
       await p.getByTitle('退出预演').click();
       await p.getByTitle('交付与导出').click();
-      await button(p, '导出游戏文件').click();
-      await button(p, '保存游戏文件').click();
-      await p.locator('.success').waitFor();
-      const event = path.join(dir, 'roof_talk_2');
-      assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(event, 'roof.json'), 'utf8'))), [
-        'roof_talk_2_intro',
-        'roof_talk_2_content',
-      ]);
-      assert.match(fs.readFileSync(path.join(event, 'roof_talk_2.gd'), 'utf8'), /set_choice_judges/);
+      await button(p, '导出 Word 文档').click();
+      await p.getByLabel('全部分支',{exact:true}).check();
+      assert.ok(await p.locator('.excerpt-option').count() >= 3);
+      await button(p, '取消').click();
     },
     topicSource
   );
@@ -264,17 +227,9 @@ async function developer(p) {
       await p.locator('.manuscript textarea.body').first().fill('楼道里还有谁？');
       await p.keyboard.press('ControlOrMeta+s');
       await p.getByTitle('交付与导出').click();
-      await button(p, '导出游戏文件').click();
-      await button(p, '保存游戏文件').click();
-      await p.locator('.success').waitFor();
-      const folder = path.join(dir, 'hall_echo');
-      const data = JSON.parse(fs.readFileSync(path.join(folder, 'roof.json'), 'utf8'));
-      assert.equal(data.hall_echo[0][0].line, '楼道里还有谁？');
-      assert.equal(data.hall_echo[0][0].cue, 'sound');
-      assert.match(
-        fs.readFileSync(path.join(folder, 'hall_echo.gd'), 'utf8'),
-        /continue_dialogue\(false, DialogueModule.PlaybackMode.AUTOMATIC\)/
-      );
+      await button(p, '导出 Word 文档').click();
+      assert.match(await p.locator('.script-preview').innerText(), /楼道里还有谁？/);
+      await button(p, '取消').click();
       assert.match(fs.readFileSync(manuscript, 'utf8'), /楼道里还有谁/);
     },
     manuscript
@@ -306,13 +261,10 @@ async function developer(p) {
         edges: original.edges.filter(e => !retired.has(e.targetNodeId)),
       });
       await p.getByTitle('交付与导出').click();
-      await button(p, '导出游戏文件').click();
-      await button(p, '保存游戏文件').click();
-      await p.locator('.success').waitFor();
-      for (const name of ['roof.json', 'plot_lesson.gd']) {
-        const fromDisk = (folder) => fs.readFileSync(path.join(folder, name), 'utf8').replace(/\r\n/g, '\n');
-        assert.equal(fromDisk(path.join(dir, 'plot_lesson')), fromDisk(path.join(lesson, 'game')));
-      }
+      await button(p, '导出 Word 文档').click();
+      await p.getByLabel('全部分支',{exact:true}).check();
+      assert.match(await p.locator('.script-preview').innerText(), /纸飞机绕了半圈/);
+      await button(p, '取消').click();
     },
     shared,
     practice
@@ -369,7 +321,7 @@ async function developer(p) {
     saved
   );
   console.log(
-    'Packaged app: offline renderer, tutorial, migration, backup recovery, script editing, timed dialogue, multi-key export, six clean profiles, one source, revision, preview, both paths, source links, JSON/GD and ZIP OK'
+    'Packaged app: offline renderer, tutorial, migration, backup recovery, script editing, timed dialogue, Word export, six clean profiles, one source, revision, preview, both paths OK'
   );
   fs.rmSync(dir, { recursive: true, force: true });
 })().catch((e) => {

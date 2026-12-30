@@ -7,7 +7,7 @@ export function checkLogic(
   g: GraphIndex,
   reachable: Set<string>,
   error: (id: string, message: string) => void,
-  exportOnly: Issue[]
+  projectIssues: Issue[]
 ) {
   const c = g.chart;
   const variables = new Map(c.plot.variables.map((v) => [v.id, v]));
@@ -31,14 +31,14 @@ export function checkLogic(
       (!/^[a-zA-Z0-9_]+$/.test(v.gameId ?? '') ||
         (v.binding === 'progress' && !/^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$/.test(v.map ?? '')))
     )
-      exportOnly.push({ level: '错误', id: g.parent(id), message: '请在变量面板补全游戏绑定 · ' + v.name });
+      projectIssues.push({ level: '错误', id: g.parent(id), message: '请在变量面板补全游戏绑定 · ' + v.name });
     return v;
   };
   for (const p of pages(c)) {
     const root = c.nodes.find((n) => n.tag === 'root' && pageId(c, n) === p.id)!;
     if (!reachable.has(root.id)) continue;
     if ((p.key || p.id !== c.plot.event.entry) && (!/^[a-z][a-z0-9_]*$/.test(p.key) || names.has(p.key)))
-      exportOnly.push({ level: '错误', id: root.id, field: 'graph', message: '请设置有效且唯一的对白键 · ' + p.name });
+      projectIssues.push({ level: '错误', id: root.id, field: 'graph', message: '请设置有效且唯一的对白键 · ' + p.name });
     names.add(p.key);
   }
   for (const id of reachable) {
@@ -99,7 +99,7 @@ export function checkLogic(
   }
 }
 
-// A present_item jump stays inside DialogueModule. Only the shared continuation is visible to GD.
+// Check that all three item outcomes share a continuation.
 export function checkItems(sections: Section[], errors: Issue[]) {
   for (const part of sections)
     for (const item of part.steps)
@@ -146,7 +146,6 @@ export function checkCycles(sections: Section[], error: (id: string, message: st
 }
 
 // Bound exploration for scripts with counters or many independent choices.
-// The generated event also checks visibility with the player's live state.
 export function checkVisibility(program: Program, issues: Issue[]) {
   if (!program.sections.some((p) => p.steps.some((s) => s.kind === 'choice' && s.branches.every((b) => b.judge))))
     return;

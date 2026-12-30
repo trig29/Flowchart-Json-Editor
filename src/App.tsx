@@ -27,8 +27,6 @@ import {
 import '@xyflow/react/dist/style.css';
 import {
   Play,
-  Archive,
-  FileCode2,
   FileText,
   AlertCircle,
   ArrowDownToLine,
@@ -60,12 +58,11 @@ import { usePlotFiles } from './hooks/usePlotFiles';
 import { useUndoRedo, type UseUndoRedoResult } from './hooks/useUndoRedo';
 import type { Flowchart, Position, ViewState } from './models/types';
 import { createFlowchart } from './models/flowchart';
-import { compile } from './compiler';
-import { generate } from './exporters/godot';
+import { compile, type Compilation } from './compiler';
 import { ScriptExport } from './editor/ScriptExport';
-import { Delivery, type Review } from './editor/Delivery';
+import { RehearsalIssues } from './editor/RehearsalIssues';
 import { Rehearsal, start, type Replay } from './preview/Rehearsal';
-import { serializePlot, reconcileIds } from './domain/document';
+import { reconcileIds } from './domain/document';
 import {
   Tools,
   edgeTypes,
@@ -120,7 +117,7 @@ function App() {
 function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
   const { state, stateRef, setState, setStateWithHistory, startTransaction, commitTransaction } = history;
   const [exportingScript, setExportingScript] = useState(false);
-  const [review, setReview] = useState<Review>();
+  const [review, setReview] = useState<Compilation['issues']>();
   const [replay, setReplay] = useState<Replay>();
   const playing = !!replay;
   const [settings, configure] = useState(false);
@@ -226,26 +223,13 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
     if (script) writeScript({...script, choices:new Map(script.choices).set(next.id,next.option)});
     focus(next.id,next.option);
   }
-  function openReview(mode: Review['mode'], startId?: string) {
+  function rehearse(startId?: string) {
     showMenu(false);
     showProblems(false);
     if (compact()) {setLibrary(false); setInspector(false);}
-    const snapshot = stateRef.current;
-    const result = compile(snapshot, startId, mode === 'check' ? 'read' : 'game');
-    if (mode === 'check' && result.program) {
-      setReplay(start(result.program));
-      return;
-    }
-    try {
-      setReview({
-        result,
-        mode,
-        source: serializePlot(snapshot),
-        files: result.canExport ? generate(result) : undefined,
-      });
-    } catch (err) {
-      setError(String(err));
-    }
+    const result = compile(stateRef.current, startId, 'read');
+    if (result.program) setReplay(start(result.program));
+    else setReview(result.issues);
   }
   const frame = replay?.frames[replay.frames.length - 1];
   const active = frame?.step?.source;
@@ -593,7 +577,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
     openFile: () => void files.open(),
     lesson: () => void files.openLesson(lesson),
     settings: () => configure(true),
-    preview: (id) => openReview('check', id),
+    preview: rehearse,
     selection: playing ? { ids: [cursorId], row: active?.row } : s,
     select,
     edit,
@@ -682,10 +666,10 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
   function onEdgesChange(changes: EdgeChange[]) {
     for (const c of changes) if (c.type === 'select' && c.selected) select({ ids: [], edge: c.id });
   }
-  const image = async (format: 'svg' | 'png') => {
+  const image = async () => {
     showMenu(false);
     try {
-      await exportPicture(pageChart(state, current), format);
+      await exportPicture(pageChart(state, current));
     } catch (e) {
       setError(String(e));
     }
@@ -718,16 +702,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
       )}
       {settings && <Settings close={() => configure(false)} go={go} />}
       {exportingScript && <ScriptExport graph={graph} route={script} close={() => setExportingScript(false)} />}
-      {review && (
-        <Delivery
-          review={review}
-          close={() => setReview(undefined)}
-          play={() => {
-            setReview(undefined);
-            setReplay(start(review.result.program!));
-          }}
-        />
-      )}
+      {review && <RehearsalIssues issues={review} close={() => setReview(undefined)} />}
       {replay && <Rehearsal session={replay} set={setReplay} close={() => stopReplay()} editHere={(id,row) => {
         stopReplay(false);
         if (script) writeScript(routeTo(graph,id));
@@ -765,7 +740,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
           setInspector(!inspector);
         }}><PanelRight/><span>属性</span></button>
         <button title="交付与导出" aria-expanded={menu==='delivery'} onClick={()=>showMenu('delivery')}>交付<ChevronDown/></button>
-        <button className="primary play-story" disabled={state.nodes.length===1} title={state.nodes.length===1?'写下第一句后即可预演':undefined} onClick={() => openReview('check')}><Play/>预演</button>
+        <button className="primary play-story" disabled={state.nodes.length===1} title={state.nodes.length===1?'写下第一句后即可预演':undefined} onClick={() => rehearse()}><Play/>预演</button>
         {menu && menu!=='nodes' && <>
           <div className="dismiss" onClick={()=>showMenu(false)}/>
           <div className={'more app-menu ' + menu} onClick={()=>showMenu(false)}>
@@ -793,19 +768,14 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
               <button onClick={()=>showHelp(true)}><BookOpen/>帮助中心<small aria-hidden="true">F1</small></button>
             </>}
             {menu==='delivery' && <>
-              <button onClick={()=>files.save('export')}><ArrowDownToLine/>导出可编辑副本</button>
-              <small>发给编剧 · 继续编辑当前稿件</small>
+              <button onClick={()=>files.save('export')}><ArrowDownToLine/>导出剧本文件</button>
+              <small>可编辑副本 · .plot.json</small>
               <hr/>
-              <button onClick={()=>setExportingScript(true)}><FileText/>导出文本剧本</button>
-              <small>Word 文档或纯文本</small>
+              <button onClick={()=>setExportingScript(true)}><FileText/>导出 Word 文档</button>
+              <small>审阅台词 · .docx</small>
               <hr/>
-              <button onClick={()=>image('png')}><ImageDown/>导出 PNG</button>
-              <button onClick={()=>image('svg')}><ImageDown/>导出 SVG</button>
-              <small>发给审阅者 · 图片不可编辑</small>
-              <hr/>
-              <button onClick={()=>openReview('game')}><FileCode2/>导出游戏文件</button>
-              <button onClick={()=>openReview('bundle')}><Archive/>导出完整交付包</button>
-              <small>交给开发者 · JSON、GD 或 ZIP</small>
+              <button onClick={image}><ImageDown/>导出 PNG</button>
+              <small>当前对白图 · 供审阅</small>
             </>}
           </div>
         </>}
@@ -1027,7 +997,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
         <button className={issueCounts['预演'] ? 'danger' : ''} onClick={() => showProblems(!problems)}>
           <AlertCircle />
           检查
-          {['预演', '游戏导出', '创作提醒'].filter(k => issueCounts[k]).map(k => '　' + k + ' ' + issueCounts[k])}
+          {['预演', '游戏配置', '创作提醒'].filter(k => issueCounts[k]).map(k => '　' + k + ' ' + issueCounts[k])}
           {problems && <X />}
         </button>
       </footer>

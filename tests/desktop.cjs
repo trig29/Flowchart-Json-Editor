@@ -49,7 +49,7 @@ app.once('browser-window-created', (_,window)=>{
       assert.equal(JSON.parse(data).schemaVersion,2);
       target = copy;
       await click('交付');
-      await click('导出可编辑副本');
+      await click('导出剧本文件');
       await until('document.body.innerText.includes("已导出副本")');
       assert.equal(fs.readFileSync(copy,'utf8'),data);
       await run('document.querySelector(".fabAddNode").click()');
@@ -65,30 +65,22 @@ app.once('browser-window-created', (_,window)=>{
       await click('打开');
       await until('document.body.innerText.includes("原件受保护")');
       assert.equal(await run('document.querySelectorAll("[data-node]").length'),JSON.parse(data).graph.nodes.filter(n=>n.tag!=='option').length);
-      for (const ext of ['docx','txt']) {
-        target=path.join(dir,'剧本正文.'+ext);
-        await click('交付');
-        await click('导出文本剧本');
-        await until('!!document.querySelector(".script-preview strong")');
-        if(ext==='txt') await run('document.querySelectorAll(".script-export input[name=format]")[1].click()');
-        await click(ext==='txt'?'导出 TXT':'导出 Word');
-        await until('!!document.querySelector("dialog .success")');
-        await click('完成');
-        const bytes=fs.readFileSync(target);
-        if(ext==='docx') assert.equal(bytes.subarray(0,2).toString(),'PK');
-        else assert.match(bytes.toString(),/生成时间[\s\S]+请选择/);
-      }
-      for (const ext of ['svg','png']) {
-        target=path.join(dir,'审阅图.'+ext);
-        await run('document.querySelector("[title=交付与导出]").click()');
-        await click('导出 '+ext.toUpperCase());
-        for(let i=0;i<80 && (!fs.existsSync(target)||!fs.statSync(target).size);i++)
-          await new Promise(done=>setTimeout(done,50));
-        const image=fs.readFileSync(target);
-        if(ext==='svg') assert.match(image.toString(),/^<svg[\s\S]*<\/svg>$/);
-        else assert.equal(image.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
-      }
-      console.log('Desktop IPC, migrated copy, atomic autosave, .bak recovery and PNG/SVG writes passed');
+      assert.equal(await run('typeof window.electronAPI.deliverEvent'), 'undefined');
+      target=path.join(dir,'剧本正文.docx');
+      await click('交付');
+      await click('导出 Word 文档');
+      await until('!!document.querySelector(".script-preview strong")');
+      await click('导出 Word 文档');
+      await until('!!document.querySelector("dialog .success")');
+      await click('完成');
+      assert.equal(fs.readFileSync(target).subarray(0,2).toString(),'PK');
+      target=path.join(dir,'审阅图.png');
+      await click('交付');
+      await click('导出 PNG');
+      for(let i=0;i<80 && (!fs.existsSync(target)||!fs.statSync(target).size);i++)
+        await new Promise(done=>setTimeout(done,50));
+      assert.equal(fs.readFileSync(target).subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+      console.log('Desktop IPC, migrated copy, atomic autosave, .bak recovery and DOCX/PNG writes passed');
       clearTimeout(timeout);
       app.exit(0);
     } catch(err) { console.error(err); app.exit(1); }

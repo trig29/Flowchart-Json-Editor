@@ -28,7 +28,7 @@ export interface Section {
   title: string;
   steps: Step[];
   next: number | null;
-  // A control-flow section may contain only TODOs or a jump. It needs no JSON block.
+  // Sections with only stage directions or jumps have no dialogue block.
   block?: number;
 }
 export interface Program {
@@ -42,25 +42,25 @@ export interface Program {
 export interface Compilation {
   program?: Program;
   issues: Issue[];
-  canExport: boolean;
+  validProject: boolean;
 }
 export const ordered = (options: Branch[]) => [...options].sort((a, b) => a.value - b.value);
 const reserved = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i;
 
-export function compile(input: Flowchart, startId?: string, purpose: 'game' | 'read' = 'game'): Compilation {
+export function compile(input: Flowchart, startId?: string, purpose: 'project' | 'read' = 'project'): Compilation {
   const rootId =
     startId ?? input.nodes.find((n) => n.tag === 'root' && pageId(input, n) === input.plot.event.entry)?.id ?? '';
   let chart: Flowchart;
   try {
     chart = readV2(JSON.parse(serializePlot(input)));
   } catch (error) {
-    return { canExport: false, issues: [{ level: '错误', message: String(error), id: rootId }] };
+    return { validProject: false, issues: [{ level: '错误', message: String(error), id: rootId }] };
   }
   const { map, name: event } = chart.plot.event;
   const g = indexGraph(chart);
   const root = g.all.get(rootId);
   if (!root || root.tag === 'option')
-    return { issues: [{ id: rootId, level: '错误', message: '预演起点无效' }], canExport: false };
+    return { issues: [{ id: rootId, level: '错误', message: '预演起点无效' }], validProject: false };
   const trial = purpose === 'read';
   const outgoing = destinations(chart);
   const reachable = new Set([root.id]);
@@ -68,11 +68,11 @@ export function compile(input: Flowchart, startId?: string, purpose: 'game' | 'r
   const issues: Issue[] = [];
   const error = (id: string, message: string) =>
     issues.push({ id: g.parent(id), row: g.owners.has(id) ? id : undefined, level: '错误', message });
-  // Names are required only by the exporter. Writers can rehearse an untitled event.
-  const exportIssues: Issue[] = [];
+  // Project metadata is optional for rehearsal. Writers can rehearse an untitled event.
+  const projectIssues: Issue[] = [];
   for (const issue of inspect(chart, g)) {
     if (issue.field === 'event') {
-      exportIssues.push({ ...issue, level: '错误' });
+      projectIssues.push({ ...issue, level: '错误' });
       continue;
     }
     if ((!reachable.has(issue.id) && issue.level !== '提醒') || (reachable.has(issue.id) && issue.level === '提醒'))
@@ -82,7 +82,7 @@ export function compile(input: Flowchart, startId?: string, purpose: 'game' | 'r
     issues.push({ ...issue, level: issue.level === '草稿' ? '错误' : issue.level });
   }
   if (reserved.test(map) || reserved.test(event))
-    exportIssues.push({
+    projectIssues.push({
       level: '错误',
       field: 'event',
       id: rootId,
@@ -96,8 +96,8 @@ export function compile(input: Flowchart, startId?: string, purpose: 'game' | 'r
     if (n.optionOrder?.length && ['jump', 'end', 'option'].includes(n.tag)) error(id, '选项来源无效');
     if (n.tag === 'option' && (!n.choiceId || !g.owners.has(id))) error(id, '选项缺少所属选择或返回编号');
   }
-  checkLogic(g, reachable, error, exportIssues);
-  const failed = (): Compilation => ({ issues: trial ? issues : [...issues, ...exportIssues], canExport: false });
+  checkLogic(g, reachable, error, projectIssues);
+  const failed = (): Compilation => ({ issues: trial ? issues : [...issues, ...projectIssues], validProject: false });
   if (issues.some((i) => i.level === '错误')) return failed();
 
   const first = (id: string) => outgoing.get(id)?.[0];
@@ -128,7 +128,7 @@ export function compile(input: Flowchart, startId?: string, purpose: 'game' | 'r
       if (row.kind === 'dialogue') {
         section.automatic = !!n.automatic;
         if (row.cueNote?.trim() && !row.cue?.trim())
-          exportIssues.push({ ...source, level: '错误', message: '句内演出缺少 cue 键' });
+          projectIssues.push({ ...source, level: '错误', message: '句内演出缺少 cue 键' });
       }
       section.steps.push({
         kind: row.kind,
@@ -193,7 +193,7 @@ export function compile(input: Flowchart, startId?: string, purpose: 'game' | 'r
     }
   }
   checkCycles(sections, error);
-  checkItems(sections, exportIssues);
+  checkItems(sections, projectIssues);
   // A cycle with interactions can be rehearsed, but a branch with no route to an end deserves a warning.
   const predecessors = new Map<string, string[]>();
   const terminating = new Set<string>();
@@ -219,10 +219,10 @@ export function compile(input: Flowchart, startId?: string, purpose: 'game' | 'r
     variables: chart.plot.variables,
     keys: [...counts.keys()],
   };
-  checkVisibility(program, exportIssues);
+  checkVisibility(program, projectIssues);
   return {
     program,
-    issues: trial ? issues : [...issues, ...exportIssues],
-    canExport: !trial && !startId && !exportIssues.some((i) => i.level === '错误'),
+    issues: trial ? issues : [...issues, ...projectIssues],
+    validProject: !trial && !startId && !projectIssues.some((i) => i.level === '错误'),
   };
 }

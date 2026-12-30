@@ -75,7 +75,7 @@ export function Settings({ close, go }: { close: () => void; go: (id: string) =>
     <SourceDialog title="变量与对白图" close={close}>
       <div className="logic-settings">
         <h3>事件变量</h3>
-        <p>局部状态在事件开始时重置。外部条件可先用模拟值预演，导出前再填游戏 ID。</p>
+        <p>局部状态在事件开始时重置。外部条件可先用模拟值预演，游戏 ID 可后填。</p>
         <div className="new-var">
           <input
             aria-label="新变量名"

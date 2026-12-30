@@ -1,7 +1,7 @@
 import archiver from 'archiver';
 import { basename } from 'node:path';
 import { writeFile } from 'node:fs/promises';
-import type { ScriptDocument, ScriptFormat, ScriptParagraph } from '../src/types/scriptExport';
+import type { ScriptDocument, ScriptParagraph } from '../src/types/scriptExport';
 import { replace } from './storage';
 import { checkWindowsName } from './windows';
 
@@ -91,17 +91,8 @@ function blank(height: number) {
   return `<w:p><w:pPr><w:keepNext/><w:spacing w:line="${height}" w:lineRule="exact"/></w:pPr></w:p>`;
 }
 
-export async function scriptBytes(doc: ScriptDocument, format: ScriptFormat) {
+async function scriptBytes(doc: ScriptDocument) {
   const { title, timestamp, paragraphs } = doc;
-  if (format === 'txt') {
-    const lines = [title, '', timestamp, '', ''];
-    paragraphs.forEach((p, i) => {
-      const indent = '　　'.repeat(p.branch?.level === 2 ? 2 : p.branch ? 1 : 0);
-      if (i && p.branch?.id !== paragraphs[i-1].branch?.id) lines.push('');
-      lines.push(indent + (p.label ?? '') + p.text.replace(/\r\n?|\n/g, '\n' + indent));
-    });
-    return Buffer.from('\uFEFF' + (lines.join('\n') + '\n').replace(/\r\n?|\n/g, '\r\n'));
-  }
   const document = xml + `<w:document xmlns:w="${word}"><w:body>
     <w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr>${run(title)}</w:p>
     ${blank(240)}
@@ -126,13 +117,12 @@ export async function scriptBytes(doc: ScriptDocument, format: ScriptFormat) {
   return Buffer.concat(chunks);
 }
 
-export async function saveScript(file: string, doc: ScriptDocument, format: ScriptFormat) {
-  if (format !== 'docx' && format !== 'txt') throw Error('剧本格式无效');
-  const suffix = '.' + format;
+export async function saveScript(file: string, doc: ScriptDocument) {
+  const suffix = '.docx';
   const exact = file.toLowerCase().endsWith(suffix);
   const target = exact ? file : file + suffix;
   if (process.platform === 'win32') checkWindowsName(basename(target));
-  const data = await scriptBytes(doc, format);
+  const data = await scriptBytes(doc);
   // The system overwrite prompt only covers the exact path chosen in the dialog.
   if (exact) await replace(target, data);
   else await writeFile(target, data, {flag:'wx'});

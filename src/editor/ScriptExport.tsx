@@ -4,10 +4,8 @@ import { SourceDialog } from '../components/SourceDialog';
 import type { GraphIndex } from '../domain/graph';
 import type { Route } from '../domain/manuscript';
 import { scriptDocument, scriptTimestamp } from '../exporters/script';
-import type { ScriptFormat } from '../types/scriptExport';
 
 export function ScriptExport({graph, route, close}: {graph: GraphIndex; route?: Route; close: () => void}) {
-  const [format, setFormat] = useState<ScriptFormat>('docx');
   const [current, setCurrent] = useState(!!route);
   const [stage, setStage] = useState(true);
   const [comment, setComment] = useState(true);
@@ -24,8 +22,8 @@ export function ScriptExport({graph, route, close}: {graph: GraphIndex; route?: 
     setBusy(true);
     setError('');
     try {
-      if (!window.electronAPI?.exportScript) throw Error('请使用更新后的桌面版导出文本剧本。');
-      const result = await window.electronAPI.exportScript({...doc, timestamp:scriptTimestamp()}, format);
+      if (!window.electronAPI?.exportScript) throw Error('请使用更新后的桌面版导出 Word 文档。');
+      const result = await window.electronAPI.exportScript({...doc, timestamp:scriptTimestamp()});
       if (result.success && result.path) setSaved(result.path);
     } catch (e) {
       setError(String(e));
@@ -33,14 +31,9 @@ export function ScriptExport({graph, route, close}: {graph: GraphIndex; route?: 
       setBusy(false);
     }
   }
-  return <SourceDialog title="导出文本剧本" close={() => { if (!busy) close(); }}>
+  return <SourceDialog title="导出 Word 文档" close={() => { if (!busy) close(); }}>
     {saved ? <div className="success"><CheckCircle2/>已导出至 {saved}</div> :
       <div className="script-export">
-        <fieldset disabled={busy}>
-          <legend>文件格式</legend>
-          <label><input type="radio" name="format" checked={format === 'docx'} onChange={() => setFormat('docx')}/>Word 文档 (.docx)</label>
-          <label><input type="radio" name="format" checked={format === 'txt'} onChange={() => setFormat('txt')}/>纯文本 (.txt)</label>
-        </fieldset>
         <fieldset disabled={busy}>
           <legend>导出范围</legend>
           <label><input type="radio" name="scope" disabled={!route} checked={current} onChange={() => setCurrent(true)}/>当前阅读路径</label>
@@ -71,7 +64,7 @@ export function ScriptExport({graph, route, close}: {graph: GraphIndex; route?: 
     <footer>
       <button disabled={busy} onClick={close}>{saved ? '完成' : '取消'}</button>
       {!saved && <button disabled={busy || !count} className="primary" onClick={save}>
-        <Download/>{busy ? '正在导出…' : format === 'docx' ? '导出 Word' : '导出 TXT'}
+        <Download/>{busy ? '正在导出…' : '导出 Word 文档'}
       </button>}
     </footer>
   </SourceDialog>;

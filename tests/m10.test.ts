@@ -14,19 +14,19 @@ function sample() {
     [line('dialogue','一起等雨停吧。','章桐')]);
 }
 
-test('没有后续时预演和正式导出都自然结束', () => {
+test('没有后续时预演自然结束，原稿保持不变', () => {
   const {chart}=sample();
   const before = serializePlot(chart);
   const read = compile(chart,undefined,'read');
   assert.ok(read.program);
-  assert.equal(read.canExport,false);
+  assert.equal(read.validProject,false);
   const frame = advance(read.program);
   assert.equal(advance(read.program,frame).step,undefined);
-  assert.equal(compile(chart).canExport,true);
+  assert.equal(compile(chart).validProject,true);
   assert.equal(before,serializePlot(chart));
 });
 
-test('插入选择保留原下文与边，试读和游戏导出分别检查', () => {
+test('插入选择保留原下文与边，试读和项目配置分别检查', () => {
   const passage = sample();
   const ending=insert(passage.chart,'end',{x:400,y:600},passage.id);
   const original=serializePlot(ending.chart);
@@ -50,9 +50,9 @@ test('插入选择保留原下文与边，试读和游戏导出分别检查', ()
   assert.equal(restored.edges.find(e=>e.sourceNodeId===passage.id)?.targetNodeId,ending.id);
   assert.ok(!restored.nodes.some(n=>n.tag==='option'));
   assert.ok(compile(finished,undefined,'read').program);
-  assert.equal(compile(finished).canExport,false);
+  assert.equal(compile(finished).validProject,false);
   finished.plot.event.name='rain';
-  assert.equal(compile(finished).canExport,true);
+  assert.equal(compile(finished).validProject,true);
 });
 
 test('未设置目标的跳转仍然拦截试读',()=>{
