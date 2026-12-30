@@ -17,6 +17,7 @@ export async function studioUI(p: Page) {
       },
       { path, data }
     );
+    await p.locator('.top').getByRole('button',{name:'文件',exact:true}).click();
     await click('打开');
     await p.locator('.pathPill').getByText(path, { exact: true }).waitFor();
   }
@@ -26,7 +27,7 @@ export async function studioUI(p: Page) {
     rows = ms.locator('[data-node=q] textarea.body');
   assert.equal(await rows.count(), 74);
   assert.equal(await ms.locator('textarea.body').count(), 100);
-  await ms.locator('.branches button').last().click();
+  await ms.locator('.path-index').last().click();
   assert.equal(await ms.locator('[data-node=right] textarea.body').count(), 26);
   await rows.last().fill('频率定在九十七点三。');
   await rows.last().press('Enter');
@@ -44,11 +45,12 @@ export async function studioUI(p: Page) {
   await click('预演');
   await p.locator('.rehearsal').getByText('调频测试开始。', { exact: true }).waitFor();
   await p.getByTitle('退出预演').click();
-  await p.getByTitle('更多导出与恢复').click();
+  await p.getByTitle('交付与导出').click();
   await click('导出游戏文件');
   for (const text of ['调频测试开始。', '频率定在九十七点三。', '台标在闪。'])
     await p.locator('.code-view').getByText(text, { exact: false }).waitFor();
   await click('返回编辑');
+  await click('项目');
   await click('版本对比');
   await p.evaluate(() => {
     (window as any).io.open = 'before.plot.json';
@@ -62,12 +64,14 @@ export async function studioUI(p: Page) {
   await p.locator('.entry-link').click();
   await p.locator('.drawing textarea:focus').waitFor();
   assert.equal(await p.locator('.drawing textarea:focus').inputValue(), '频率定在九十七点三。');
+  await click('项目');
   await click('小地图');
   await p.locator('.react-flow__minimap').waitFor();
   await open('走廊回声');
   const outline = p.locator('.outline');
   await outline.getByText('走廊的回声', { exact: true }).click();
   await outline.getByText('何云销的回应', { exact: true }).click({ modifiers: ['ControlOrMeta'] });
+  await click('属性');
   await click('局部整理');
   await p.getByLabel('分组名称').fill('问答');
   await click('创建分组');
@@ -76,42 +80,46 @@ export async function studioUI(p: Page) {
   await p.locator('.collapsed-group').waitFor({ state: 'detached' });
   await click('剧本');
   await rows.first().focus();
+  await p.getByText(/^演出设置/).click();
   await p.getByLabel('句内演出 cue').fill('door');
-  await p.getByLabel('左侧立绘表情键').fill('listen');
   await p.getByLabel('单句时长（秒）').fill('0.6');
   await p.screenshot({ path: '.cache/direction.png' });
   await click('预演');
   const panel = p.locator('.rehearsal');
   await panel.getByText(/cue · door/).waitFor();
-  await panel.getByText(/he listen/).waitFor();
   await panel.getByText(/演出 · S012/).waitFor();
-  await panel.getByLabel('演出提示').selectOption('brief');
+  assert.equal(await panel.locator('select, :scope > label input[type=checkbox]').count(), 0);
+  await p.waitForTimeout(1800);
+  assert.ok(await panel.locator('h3.stage').isVisible());
+  await panel.getByRole('button', {name:'继续', exact:true}).click();
   await panel.getByText('这里有回声。', { exact: true }).waitFor();
   await p.getByTitle('退出预演').click();
-  await p.getByTitle('更多导出与恢复').click();
+  await p.getByTitle('交付与导出').click();
   await click('导出游戏文件');
   await p.locator('.handoff summary').click();
   await p.locator('.handoff').getByText('S012', { exact: true }).waitFor();
-  await p.locator('.handoff').getByText('开发备注', { exact: true }).waitFor();
+  assert.doesNotMatch(await p.locator('.handoff').innerText(), /核对走廊环境音淡出时间/);
   await click('hall_echo.gd');
   await p
     .locator('.code-view')
     .getByText(/continue_dialogue.*AUTOMATIC/)
     .waitFor();
   await click('返回编辑');
-  await click('资料');
+  await click('项目');
+  await click('角色与物品');
   await click('添加物品');
   await p.getByPlaceholder('物品名称').last().fill('收音机');
   await click('保存到资料库');
   await click('应用到剧本');
-  await click('资料');
+  await click('项目');
+  await click('角色与物品');
   await p.getByPlaceholder('角色名称').first().fill('小何');
   await click('从资料库合入');
   await p.getByText(/本稿 · 小何/).waitFor();
   await click('使用外部值');
   assert.equal(await p.getByPlaceholder('角色名称').first().inputValue(), '何云销');
   await click('应用到剧本');
-  await click('保存');
+  await p.keyboard.press('ControlOrMeta+s');
   await p.locator('.file-tabs').getByText('夜班电台', { exact: true }).click();
   await p.locator('.pathPill').getByText('夜班电台.plot.json').waitFor();
   await p.reload();

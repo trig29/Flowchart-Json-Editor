@@ -23,6 +23,7 @@ import {
   remove,
   setLines,
   split,
+  issueTask,
   type Issue,
   type CardKind,
 } from './graph';
@@ -38,19 +39,6 @@ function Exit({ node, owner }: { node: Node; owner: Node }) {
   const current = edges.filter((e) => e.sourceNodeId === node.id);
   return (
     <div ref={panel} className="exit-config">
-      {node.tag === 'option' && owner.tag !== 'present' && (
-        <details className="branch-logic" open={selection.row === node.id}>
-          <summary>
-            {owner.tag === 'condition' ? '配置判断与动作' : '显示条件与动作'}
-            {node.once ? ' · 仅一次' : ''}
-          </summary>
-          <LogicFields
-            node={node}
-            condition={owner.tag === 'condition'}
-            fallback={owner.optionOrder?.[owner.optionOrder.length - 1] === node.id && owner.tag === 'condition'}
-          />
-        </details>
-      )}
       <label>
         {node.tag === 'option' ? node.text || '空选项' : '后续节点'}
         <select
@@ -58,9 +46,7 @@ function Exit({ node, owner }: { node: Node; owner: Node }) {
           value={
             node.gotoGraph
               ? '$graph:' + node.gotoGraph
-              : node.explicitEnd
-                ? '$end'
-                : (current[0]?.targetNodeId ?? '')
+              : (current[0]?.targetNodeId ?? '')
           }
           onChange={(e) => {
             const id = e.target.value;
@@ -68,10 +54,10 @@ function Exit({ node, owner }: { node: Node; owner: Node }) {
               edit((c) => jumpGraph(c, node.id, id.slice(7)));
               return;
             }
-            edit((c) => link(c, node.id, id === '$end' ? undefined : id, id === '$end'));
+            edit(c => link(c, node.id, id || undefined));
           }}
         >
-          <option value="">未连接</option>
+          <option value="">{node.tag === 'jump' || owner.tag === 'present' ? '未连接' : '无后续 · 自动结束'}</option>
           {node.tag === 'jump' &&
             pages(graph.chart)
               .filter((p) => p.id !== pageId(graph.chart, node))
@@ -80,7 +66,6 @@ function Exit({ node, owner }: { node: Node; owner: Node }) {
                   切换到 · {p.name}
                 </option>
               ))}
-          {node.tag === 'option' && owner.tag !== 'present' && <option value="$end">在此结束</option>}
           {cards
             .filter(
               (t) =>
@@ -112,15 +97,28 @@ function Exit({ node, owner }: { node: Node; owner: Node }) {
           查看目标图
         </button>
       )}
-      {!current.length && !node.gotoGraph && !node.explicitEnd && (
+      {!current.length && !node.gotoGraph && (
         <div className="branch-buttons">
-          {(['passage', 'choiceFlag', 'jump', 'end'] as CardKind[]).map((kind, i) => (
+          {(['passage', 'choiceFlag', 'jump'] as CardKind[]).map((kind, i) => (
             <button key={kind} onClick={() => add(kind, node.id)}>
               <Plus />
-              {['对白', '选择', '跳转', '结束'][i]}
+              {['对白', '选择', '跳转'][i]}
             </button>
           ))}
         </div>
+      )}
+      {node.tag === 'option' && owner.tag !== 'present' && (
+        <details className="branch-logic">
+          <summary>
+            {owner.tag === 'condition' ? '配置判断与动作' : '显示条件与动作'}
+            {node.once ? ' · 仅一次' : ''}
+          </summary>
+          <LogicFields
+            node={node}
+            condition={owner.tag === 'condition'}
+            fallback={owner.optionOrder?.[owner.optionOrder.length - 1] === node.id && owner.tag === 'condition'}
+          />
+        </details>
       )}
     </div>
   );
@@ -262,35 +260,6 @@ export function Inspector() {
           <X />
         </button>
       </h3>
-      {(n.tag === 'passage' || n.tag === 'choiceFlag' || n.tag === 'jump') && (
-        <label>
-          节点名称
-          <input
-            {...props}
-            value={n.text}
-            placeholder="可选"
-            onChange={(e) => type((c) => patch(c, n.id, { text: e.target.value }))}
-          />
-        </label>
-      )}
-      {rows.length > 0 && (
-        <label>
-          整段播放
-          <select
-            value={n.automatic ? 'auto' : 'normal'}
-            onChange={(e) => edit((c) => patch(c, n.id, { automatic: e.target.value === 'auto' || undefined }))}
-          >
-            <option value="normal">普通阅读</option>
-            <option value="auto">自动演出</option>
-          </select>
-        </label>
-      )}
-      {n.tag !== 'end' && (
-        <button onClick={() => preview(n.id)}>
-          <Play />
-          从此节点预演
-        </button>
-      )}
       {(n.tag === 'present' || n.tag === 'action') && <LogicFields node={n} />}
       {n.tag === 'condition' && <p>按从上到下的顺序判断，进入首个匹配的分支。均不满足时进入「其他」。</p>}
       {row && (
@@ -342,9 +311,8 @@ export function Inspector() {
               />
             </label>
           )}
-          {row.kind === 'dialogue' && <DirectionFields node={n} row={row} />}
           {row.kind === 'stage' && <p>演出描述会保留在源文件中，供后续生成脚本 TODO。</p>}
-          {row.kind === 'comment' && <p>创作备注随源文件交付，不写入游戏脚本。</p>}
+          {row.kind === 'comment' && <p>备注只保存在可编辑源稿中，收到源稿的人可以看到。</p>}
           {i > 0 && (
             <button
               onClick={() => {
@@ -357,7 +325,50 @@ export function Inspector() {
               从此行拆分
             </button>
           )}
-          <button
+        </>
+      )}
+      {target && (
+        <button onClick={() => edit((c) => merge(c, n))}>
+          <GitMerge />
+          合并下一段
+        </button>
+      )}
+      <hr />
+      {options.length > 0
+        ? options.map((o) => <Exit key={o.id} node={o} owner={n} />)
+        : n.tag !== 'end' && n.tag !== 'choiceFlag' && <Exit node={n} owner={n} />}
+      {n.tag !== 'end' && <button onClick={() => preview(n.id)}><Play/>从此节点预演</button>}
+      {row?.kind === 'dialogue' && <details className="field-group">
+        <summary>演出设置{row.duration || row.cue ? ' · 已设置':''}</summary>
+        <DirectionFields node={n} row={row}/>
+      </details>}
+      <details className="field-group">
+        <summary>节点设置{n.automatic?' · 自动演出':''}</summary>
+      {(n.tag === 'passage' || n.tag === 'choiceFlag' || n.tag === 'jump') && (
+        <label>
+          节点名称
+          <input
+            {...props}
+            value={n.text}
+            placeholder="可选"
+            onChange={(e) => type((c) => patch(c, n.id, { text: e.target.value }))}
+          />
+        </label>
+      )}
+      {rows.length > 0 && (
+        <label>
+          整段播放
+          <select
+            value={n.automatic ? 'auto' : 'normal'}
+            onChange={(e) => edit((c) => patch(c, n.id, { automatic: e.target.value === 'auto' || undefined }))}
+          >
+            <option value="normal">普通阅读</option>
+            <option value="auto">自动演出</option>
+          </select>
+        </label>
+      )}
+      </details>
+      {row && <button
             onClick={() => {
               edit((c) =>
                 setLines(
@@ -371,19 +382,7 @@ export function Inspector() {
           >
             <Trash2 />
             删除此行
-          </button>
-        </>
-      )}
-      {target && (
-        <button onClick={() => edit((c) => merge(c, n))}>
-          <GitMerge />
-          合并下一段
-        </button>
-      )}
-      <hr />
-      {options.length > 0
-        ? options.map((o) => <Exit key={o.id} node={o} owner={n} />)
-        : n.tag !== 'end' && n.tag !== 'choiceFlag' && <Exit node={n} owner={n} />}
+          </button>}
       {!!from.length && (
         <>
           <h4>跳入来源 · {from.length}</h4>
@@ -409,7 +408,7 @@ export function Inspector() {
 }
 
 export function Problems({ issues, close }: { issues: Issue[]; close: () => void }) {
-  const { graph, locate, select } = useContext(Tools);
+  const { graph, locate, properties } = useContext(Tools);
   return (
     <section className="problems">
       <header>
@@ -418,7 +417,7 @@ export function Problems({ issues, close }: { issues: Issue[]; close: () => void
           <X />
         </button>
       </header>
-      <p>源文件随时可保存。草稿表示待补全，错误会阻止游戏导出，提醒供审阅。</p>
+      <p>源文件随时可保存。没有后续的对白和选项会自动结束。游戏配置只在导出时检查。</p>
       {!issues.length && <p>未发现基础结构问题。</p>}
       {issues.map((issue, i) => (
         <button
@@ -426,11 +425,11 @@ export function Problems({ issues, close }: { issues: Issue[]; close: () => void
           key={i}
           onClick={() => {
             close();
-            locate(issue.id, issue.row);
-            if (issue.field === 'event') select({ ids: [] });
+            if (issue.field === 'event') properties();
+            else locate(issue.id, issue.row);
           }}
         >
-          <em data-level={issue.level}>{issue.level}</em>
+          <em data-level={issueTask(issue,graph)==='预演'?'错误':issue.level}>{issueTask(issue,graph)}</em>
           <span>
             {issue.message}
             <small>{label(graph.all.get(issue.id)!)}</small>

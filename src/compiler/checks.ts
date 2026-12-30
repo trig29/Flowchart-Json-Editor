@@ -37,8 +37,8 @@ export function checkLogic(
   for (const p of pages(c)) {
     const root = c.nodes.find((n) => n.tag === 'root' && pageId(c, n) === p.id)!;
     if (!reachable.has(root.id)) continue;
-    if (!/^[a-z][a-z0-9_]*$/.test(p.key) || names.has(p.key))
-      exportOnly.push({ level: '错误', id: root.id, message: '请设置有效且唯一的对白键 · ' + p.name });
+    if ((p.key || p.id !== c.plot.event.entry) && (!/^[a-z][a-z0-9_]*$/.test(p.key) || names.has(p.key)))
+      exportOnly.push({ level: '错误', id: root.id, field: 'graph', message: '请设置有效且唯一的对白键 · ' + p.name });
     names.add(p.key);
   }
   for (const id of reachable) {

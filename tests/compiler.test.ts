@@ -1,3 +1,4 @@
+import {parseScript} from './sampleRows';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -6,7 +7,7 @@ import { readV2, serializePlot } from '../src/domain/document';
 import { generate } from '../src/exporters/godot';
 import { advance } from '../src/preview/player';
 import { createFlowchart } from '../src/models/flowchart';
-import { insert, line, link, parseScript, patch, setLines } from '../src/editor/graph';
+import { insert, line, link, patch, setLines } from '../src/editor/graph';
 import { arrange } from '../src/editor/layout';
 import type { Flowchart } from '../src/models/types';
 
@@ -63,7 +64,7 @@ test('开场、连续、句间及尾声演出只在需要时暂停，备注永�
   const n = node(chart, id);
   const rows = n.rows!;
   rows[2].text = '回头\r\nreturn\n\t# "🕊"\\\u2028fail_event("x")';
-  rows.splice(3, 0, line('comment', '创作秘闻'), line('dev', '注意灯光\rreturn'));
+  rows.splice(3, 0, line('comment', '创作秘闻'), line('comment', '注意灯光\rreturn'));
   const { json, gd } = build(chart);
   assert.equal(json.name, 'preroof_f3.5.json');
   assert.deepEqual(JSON.parse(json.content).test[0], [
@@ -79,7 +80,7 @@ test('开场、连续、句间及尾声演出只在需要时暂停，备注永�
   assert.ok(gd.content.indexOf('进场') < gd.content.indexOf('play_dialogue'));
   assert.ok(gd.content.indexOf('离开') > gd.content.lastIndexOf('continue_dialogue'));
   assert.doesNotMatch(gd.content + json.content, /创作秘闻|keep_ui_open|resume_bgm/);
-  assert.match(gd.content, /# 注意灯光\n\t# return/);
+  assert.doesNotMatch(gd.content + json.content, /注意灯光/);
   assert.doesNotMatch(gd.content, /^\s*fail_event\("x"\)/m);
   assert.equal(gd.content.match(/if not is_event_running/g)?.length, 3);
 });
@@ -123,7 +124,7 @@ test('选择开场、返回话题、明确结束及两个选项共享同一段',
   assert.equal(shared.gd.content.match(/step = 1/g)?.length, 2);
 });
 
-test('草稿可保存，缺 ID 可预演，未连线、命名错误和纯逻辑环阻止游戏交付', () => {
+test('草稿可保存，缺 ID 可预演，未连线选项自然结束，命名错误和纯逻辑环阻止游戏交付', () => {
   const c = roof();
   c.plot.event.name = '';
   assert.ok(compile(c).program);
@@ -135,7 +136,7 @@ test('草稿可保存，缺 ID 可预演，未连线、命名错误和纯逻辑�
   c.plot.event.name = 'roof_talk_5';
   const disconnected = link(c, 'a');
   assert.ok(readV2(JSON.parse(serializePlot(disconnected))));
-  assert.equal(compile(disconnected).program, undefined);
+  assert.ok(compile(disconnected).program);
   const a = insert(c, 'jump', pos, 'a');
   const b = insert(a.chart, 'jump', pos, a.id);
   const bad = link(b.chart, b.id, a.id);
@@ -143,14 +144,14 @@ test('草稿可保存，缺 ID 可预演，未连线、命名错误和纯逻辑�
   assert.equal(compile(bad).program, undefined);
 });
 
-test('预演从同一份中间表示显示或跳过演出，并按稳定编号进入分支', () => {
+test('预演依次展示演出和下一句，并按稳定编号进入分支', () => {
   const p = compile(patch(roof(), 'answer', { optionOrder: ['b', 'a'] })).program!;
   const a = advance(p),
     b = advance(p, a),
     stage = advance(p, b);
   assert.equal(stage.step?.kind, 'stage');
   const after = advance(p, stage);
-  assert.equal(advance(p, b, undefined, true).step?.source.row, after.step?.source.row);
+  assert.equal(after.step?.kind, 'dialogue');
   const choice = advance(p, after);
   assert.equal(advance(p, choice, 2).step?.source.id, 'right');
   assert.equal(advance(p, choice, 1).step?.source.id, 'left');

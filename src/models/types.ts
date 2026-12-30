@@ -30,11 +30,9 @@ export interface ConnectionPoint {
  */
 export type NodeTag = 'root' | 'dialogue' | 'option' | 'choiceFlag' | 'comment' | 'stage' | 'passage' | 'jump' | 'end' | 'condition' | 'action' | 'present';
 
-export type RowKind = 'dialogue' | 'stage' | 'dev' | 'comment';
-export type Portrait = {clear:true}|{actor:string;face:string;ref?:string};
+export type RowKind = 'dialogue' | 'stage' | 'comment';
 export interface Row {
   actorRef?:string;
-  left?:Portrait; right?:Portrait;
   duration?:number;cue?:string;cueNote?:string;
   id: string;
   kind: RowKind;

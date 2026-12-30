@@ -3,11 +3,17 @@ import type { Page } from 'playwright-core';
 
 export async function actorInput(page: Page) {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  await page.locator('.top').getByRole('button',{name:'文件',exact:true}).click();
   await click('新建');
-  await click('批量粘贴');
-  await page.locator('.import-text').fill('章桐：第一句\n何云销：第二句\n【旁白】风停了。');
-  await click('插入 3 行');
-  await page.locator('textarea:focus').waitFor();
+  await page.getByTitle('属性',{exact:true}).click();
+  await page.locator('.fabAddNode').click();
+  for (const [i,text] of ['第一句','第二句','风停了。'].entries()) {
+    const row=page.locator('.drawing .script-row').nth(i);
+    await row.locator('textarea:focus').waitFor();
+    await row.locator('.actor').fill(['章桐','何云销',''][i]);
+    await row.locator('textarea').fill(text);
+    if(i<2) await page.keyboard.press('Enter');
+  }
   const field = page.locator('.drawing .actor').last();
   const inspector = page.getByPlaceholder('留空为旁白');
   const list = page.getByRole('listbox', { name: '角色候选' });
@@ -49,6 +55,7 @@ export async function actorInput(page: Page) {
     assert.equal(await list.count(), 0);
 
     await click('剧本');
+    await page.locator('.manuscript textarea:focus').waitFor();
     const script = page.locator('.manuscript .actor').last();
     await script.fill('');
     await compose('zhang');

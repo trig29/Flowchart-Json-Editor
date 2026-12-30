@@ -11,14 +11,27 @@ import { indexGraph, split, link, mergeTarget, patch } from '../src/editor/graph
 import { localArrange } from '../src/editor/Groups';
 const fixture = (name = '走廊回声') =>
   readV2(JSON.parse(readFileSync('tests/fixtures/' + name + '.plot.json', 'utf8')));
-test('暂停后显式继续自动播放，单句时长和双侧立绘独立，cue 不插入额外暂停', () => {
+test('旧版开发备注仅保留在可编辑源稿，不出现在预演、交付清单或游戏输出', () => {
+  const chart = fixture();
+  const row = chart.nodes.flatMap(n => n.rows ?? []).find(r => r.id === 'dev-note')!;
+  assert.equal(row.kind, 'comment');
+  assert.equal(row.text, '核对走廊环境音淡出时间。');
+  const saved = serializePlot(chart);
+  assert.ok(saved.includes(row.text));
+  const reopened = readV2(JSON.parse(saved));
+  const result = compile(reopened);
+  const {json, gd} = generate(result);
+  for (const text of [json.content, gd.content, JSON.stringify(result.program), JSON.stringify(handoff(reopened))])
+    assert.ok(!text.includes(row.text));
+});
+
+test('暂停后显式继续自动播放，保留单句时长并忽略旧立绘，cue 不插入额外暂停', () => {
   const c = fixture();
   const result = compile(c);
   const { gd, json } = generate(result),
     block = JSON.parse(json.content).hall_echo[0];
-  assert.deepEqual(block[0].face, [{ actor: 'he', face: 'normal' }, {}]);
-  assert.deepEqual(block[1].face, [{}, { actor: 'zhang', face: 'look' }]);
-  assert.deepEqual(block[3].face, [{ clear: true }, {}]);
+  assert.ok(block.every((item: object) => !('face' in item)));
+  assert.ok(c.nodes.every(n=>n.rows?.every(r=>!('left' in r || 'right' in r)) ?? true));
   assert.equal(block[0].cue, 'sound');
   assert.equal(block[0].duration, 2.5);
   assert.equal(block.filter((l: any) => l.pause_flag).length, 1);
@@ -31,7 +44,7 @@ test('暂停后显式继续自动播放，单句时长和双侧立绘独立，cu
   const notes = handoff(c);
   assert.deepEqual(
     notes.map((e) => e.title),
-    ['cue · sound', 'S012', '开发备注']
+    ['cue · sound', 'S012']
   );
   const row = c.nodes.find((n) => n.id === 'q')!.rows![0];
   row.cueNote = '测试\npass';
@@ -39,8 +52,7 @@ test('暂停后显式继续自动播放，单句时长和双侧立绘独立，cu
   const files = generate(compile(c));
   assert.match(files.gd.content, /\n\s*# pass/);
   assert.equal(JSON.parse(files.json.content).hall_echo[0][0].duration, 0);
-  row.left = { actor: '', face: '???' };
-  assert.equal(compile(c).canExport, false);
+  assert.equal(compile(c).canExport, true);
   assert.ok(compile(c).program);
 });
 test('模式变化时分块，拆分沿用自动模式，跨模式合并不丢设置', () => {
@@ -111,7 +123,6 @@ test('资料冲突保留源稿，指定替换后同步角色和物品引用', ()
   const next = applyCatalog(c, { actors: [incoming.actors[0], merged.actors[1]], items: incoming.items });
   const row = next.nodes.find((n) => n.id === 'q')!.rows![0];
   assert.equal(row.actor, '小何');
-  assert.ok(row.left && 'actor' in row.left && row.left.actor === 'he_new');
   assert.equal(next.plot.variables[0].gameId, 'another');
 });
 test('分组、局部整理与折叠不改变游戏输出', () => {

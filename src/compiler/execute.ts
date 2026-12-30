@@ -23,7 +23,7 @@ export function visible(branch: Branch, values: Values, chosen: Set<string>) {
   return rule.mode === 'all' ? results.every(Boolean) : results.some(Boolean);
 }
 
-export function advance(program: Program, from?: Frame, answer?: number, skip = false, overrides?: Values): Frame {
+export function advance(program: Program, from?: Frame, answer?: number, overrides?: Values): Frame {
   let section: number | null = from?.section ?? 0;
   let offset = from ? from.offset + 1 : 0;
   const path: string[] = [];
@@ -70,7 +70,6 @@ export function advance(program: Program, from?: Frame, answer?: number, skip = 
         path.push(step.source.id);
         continue;
       }
-      if (step.kind === 'dev' || (skip && step.kind === 'stage')) continue;
       if (step.kind === 'action') {
         apply(step.actions);
         continue;

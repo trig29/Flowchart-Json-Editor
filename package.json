@@ -1,6 +1,6 @@
 {
   "name": "flowchart-json-editor",
-  "version": "2.0.0-rc.1",
+  "version": "2.0.0-rc.4",
   "description": "Plot Editor · 离线剧情编辑器",
   "main": "dist/main.js",
   "scripts": {
@@ -14,6 +14,8 @@
     "test:trial": "node tests/trial.cjs",
     "pack:mac": "npm run build && electron-builder --config scripts/mac.cjs --mac --dir --publish never",
     "dist:mac": "npm run build && electron-builder --config scripts/mac.cjs --mac zip --publish never",
+    "test:help": "npm run build && node tests/help.cjs",
+    "test:m10": "npm run build && node tests/m10.cjs",
     "test:mac": "node tests/trial.cjs",
     "pack": "npm run build && electron-builder --win --dir --x64 --publish never",
     "dist": "npm run build && electron-builder --win nsis --x64 --publish never && node scripts/trial.cjs",

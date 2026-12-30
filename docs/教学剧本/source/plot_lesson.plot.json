@@ -129,7 +129,7 @@
         "rows": [
           {
             "id": "wind",
-            "kind": "dev",
+            "kind": "comment",
             "text": "两条分支在这里汇合，风声只播放一次。"
           },
           {

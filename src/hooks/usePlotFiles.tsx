@@ -1,3 +1,4 @@
+import { forEditing } from '../editor/graph';
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import type { Flowchart, ViewState } from '../models/types';
 import { createFlowchart } from '../models/flowchart';
@@ -60,15 +61,29 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
       document.removeEventListener('focusout', end);
     };
   }, []);
-  const [viewport, setViewport] = useState(state.viewState ?? defaultView);
-  const snapshot = () => serializePlot({ ...stateRef.current, viewState: view.current ?? defaultView });
-  const current = useMemo(() => serializePlot({ ...state, viewState: viewport }), [state, viewport]);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [drafted, setDrafted] = useState<string>();
+  // Pan/zoom and reading positions live outside the document and its undo stack.
+
+  const snapshot = () => serializePlot(stateRef.current);
+  const current = useMemo(() => serializePlot(state), [state]);
   const dirty = current !== saved;
+
+  const status = saving ? '保存中…' : failed ? '保存失败' : path
+    ? dirty ? '有修改' : '已保存'
+    : !dirty ? '新建草稿' : drafted === current ? '仅本机草稿' : '尚未存盘';
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(''), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   function remember(data: string) {
     localStorage.setItem(draftKey.current, JSON.stringify({
       title: path ? basename(path) : stateRef.current.plot.title, time: Date.now(), data,
     }));
+    setDrafted(data);
     count(drafts().length);
   }
 
@@ -78,7 +93,7 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
   }
 
   async function run(action: () => Promise<void>) {
-    if (busy.current) return;
+    if (busy.current || composing.current) return;
     busy.current = true;
     setNotice('');
     try { await action(); }
@@ -88,8 +103,17 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
 
   async function overwrite(data: string) {
     readV2(JSON.parse(data));
-    const result = await window.electronAPI.saveFileToPath(path!, data, rawDisk.current);
-    if (!result.success) throw Error(result.error || '无法保存文件，请另存副本');
+    if (data === saved) return;
+    setSaving(true);
+    try {
+      const result = await window.electronAPI.saveFileToPath(path!, data, rawDisk.current);
+      if (!result.success) throw Error(result.error || '无法保存文件，请另存副本');
+      setFailed(false);
+    } catch (err) {
+      blocked.current = true;
+      setFailed(true);
+      throw err;
+    } finally { setSaving(false); }
     rawDisk.current = data;
     blocked.current = false;
     setSaved(data);
@@ -110,6 +134,7 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
       return () => window.removeEventListener('beforeunload', unload);
     }
     const backup = setTimeout(() => {
+      if (composing.current) return;
       try { remember(snapshot()); }
       catch { setNotice('恢复空间不足，请手动另存'); }
     }, 250);
@@ -127,12 +152,13 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
       clearInterval(auto);
       window.removeEventListener('beforeunload', unload);
     };
-  }, [state, saved, path, viewport, dirty]);
+  }, [state, saved, path, dirty]);
 
   async function leave() {
     const data = snapshot();
     if (data === saved) return;
     if (path) {
+      if (blocked.current) throw Error('上次保存失败，请先另存副本。');
       await overwrite(data);
       if (data !== snapshot()) throw Error("保存时内容发生变化，请再次切换文档。");
     }
@@ -140,9 +166,11 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
   }
 
   function activate(chart: Flowchart, file: string | null, raw?: string, original?: string, existingDraft?: string) {
+    chart = forEditing(chart);
     const pos = chart.viewState ?? defaultView;
     view.current = pos;
-    setViewport(pos);
+    setFailed(false);
+    setDrafted(undefined);
     switchDocument(chart, path, file, raw, rawDisk.current);
     resetCanvas(n => n + 1);
     setPath(file);
@@ -161,14 +189,14 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
     const folder = project || (path && parent(path)) || (original && parent(original)) || '';
     const suggestion = (folder ? folder.replace(/[\\/]+$/, '') + '/' : '') + title + (copy ? ' - 副本' : '') + '.plot.json';
     const exclude = [path, protectedPath.current, original].filter((v): v is string => !!v);
-    const result = await window.electronAPI.saveFile(data, suggestion, exclude);
+    setSaving(true);
+    const result = await window.electronAPI.saveFile(data, suggestion, exclude).finally(() => setSaving(false));
     if (!result.success || !result.path) return;
     refresh(n => n + 1);
     return result.path;
   }
 
   const save = (mode: 'save' | 'as' | 'export' = 'save') => run(async () => {
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     const chart = stateRef.current;
     const data = snapshot();
     if (!window.electronAPI) {
@@ -179,17 +207,16 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
       URL.revokeObjectURL(link.href);
       return;
     }
-    if (mode === 'save' && path) {
+    if (mode === 'save' && path && !failed) {
       await overwrite(data);
-      setNotice('已保存');
       return;
     }
     if (mode === 'export' && chart.nodes.some(n => n.tag === 'comment' || n.rows?.some(row => row.kind === 'comment')) &&
-      !confirm('可编辑文件包含创作备注。继续导出？')) return;
+      !confirm('可编辑源稿含备注，接收者可以看到。继续导出？')) return;
     const target = await chooseTarget(chart, data, mode === 'export' || !!path);
     if (!target) return;
     if (mode === 'export') {
-      setNotice('已导出副本 · ' + basename(target));
+      setNotice('已导出副本，继续编辑原稿 · ' + basename(target));
       return;
     }
     if (snapshot() === data) forget(draftKey.current);
@@ -198,14 +225,14 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
     rawDisk.current = data;
     blocked.current = false;
     setSaved(data);
-    setNotice('已保存');
+    setFailed(false);
   });
 
 
   async function accept(chart: Flowchart, file: string, copy: boolean, raw?: string) {
     await leave();
     if (copy) {
-      const data = serializePlot(chart);
+      const data = serializePlot(forEditing(chart));
       const target = await chooseTarget(chart, data, true, file);
       if (!target) return;
       activate(chart, target, data, file);
@@ -224,7 +251,7 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
     if (!result.success && !file) return;
     if (!result.path || result.data === undefined) throw Error('文件读取失败');
     if (result.path === path) {
-      if (copy) await accept({ ...stateRef.current, viewState: view.current ?? defaultView }, result.path, true);
+      if (copy) await accept(stateRef.current, result.path, true);
       return;
     }
     const parsed = openSource(result.data, basename(result.path));
@@ -278,5 +305,5 @@ export function usePlotFiles(history: UseUndoRedoResult<Flowchart>, view: Mutabl
     updateTabs(rest);
   });
   return { openLesson,tabs,closeTab,path, project, session, revision, renamed, save, open, newFile, folder, modal, draftCount,
-    showRecovery: () => setRecover(true), notice, dirty, setViewport };
+    showRecovery: () => setRecover(true), notice, dirty, status, composing, failed };
 }

@@ -31,38 +31,43 @@ app.once('browser-window-created', (_,window)=>{
       throw Error(script + ' failed: ' + await run('document.body.innerText.slice(0,350)'));
     };
     const click = async text=>{
-      const el = '[...document.querySelectorAll("button")].find(b=>b.innerText.trim()===' + JSON.stringify(text) + ')';
+      const el = '[...document.querySelectorAll("button")].find(b=>[...b.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join("").trim()===' + JSON.stringify(text) + ')';
       await until('!!'+el);
       await run(el+'.click()');
     };
     try {
+      await click('文件');
       await click('打开');
       await click('确认迁移');
+      await click('流程图');
       await until('!!document.querySelector("[data-node=q]")');
+      await click('文件');
       await click('保存');
       await until('document.querySelector(".pathPill").innerText.includes("已迁移")');
       assert.equal(fs.readFileSync(original,'utf8'),legacy);
       const data = fs.readFileSync(saved,'utf8');
       assert.equal(JSON.parse(data).schemaVersion,2);
       target = copy;
-      await click('导出可编辑流程图');
+      await click('交付');
+      await click('导出可编辑副本');
       await until('document.body.innerText.includes("已导出副本")');
       assert.equal(fs.readFileSync(copy,'utf8'),data);
       await run('document.querySelector(".fabAddNode").click()');
-      await until('document.querySelector(".pathPill").innerText.startsWith("●")');
+      await until('document.querySelector(".save-state").innerText.includes("有修改")');
       await until('document.activeElement.matches("textarea")');
       await run('document.execCommand("insertText",false,"停留在输入框中自动保存")');
-      await until('!document.querySelector(".pathPill").innerText.startsWith("●")');
+      await until('!document.querySelector(".save-state").innerText.includes("有修改")');
       assert.ok(fs.readFileSync(saved,'utf8').includes('停留在输入框中自动保存'));
       assert.equal(fs.readFileSync(saved+'.bak','utf8'),data);
       assert.equal(fs.readFileSync(copy,'utf8'),data);
       source = saved+'.bak';
+      await click('文件');
       await click('打开');
       await until('document.body.innerText.includes("原件受保护")');
       assert.equal(await run('document.querySelectorAll("[data-node]").length'),JSON.parse(data).graph.nodes.filter(n=>n.tag!=='option').length);
       for (const ext of ['svg','png']) {
         target=path.join(dir,'审阅图.'+ext);
-        await run('document.querySelector("[title=更多导出与恢复]").click()');
+        await run('document.querySelector("[title=交付与导出]").click()');
         await click('导出 '+ext.toUpperCase());
         for(let i=0;i<80 && (!fs.existsSync(target)||!fs.statSync(target).size);i++)
           await new Promise(done=>setTimeout(done,50));

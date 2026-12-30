@@ -3,8 +3,7 @@ import type { Flowchart, Node, Row, RowKind } from '../models/types';
 export const kinds: Record<RowKind, string> = {
   dialogue: '对白',
   stage: '演出',
-  dev: '开发备注',
-  comment: '创作备注',
+  comment: '备注',
 };
 export function lines(node: Node): Row[] {
   if (node.rows) return node.rows;
@@ -30,7 +29,15 @@ export function indexGraph(c: Flowchart) {
 }
 export type GraphIndex = ReturnType<typeof indexGraph>;
 
-export type Issue = { level: '错误' | '草稿' | '提醒'; message: string; id: string; row?: string; field?: 'event' };
+export type Issue = { level: '错误' | '草稿' | '提醒'; message: string; id: string; row?: string; field?: 'event' | 'graph' };
+export function issueTask(issue: Issue, graph: GraphIndex) {
+  const n = graph.all.get(issue.id);
+  if (issue.level === '提醒' || (issue.row && n && lines(n).some(r =>
+    r.id === issue.row && r.kind === 'comment'))) return '创作提醒';
+  if (issue.field) return '游戏导出';
+  return '预演';
+}
+
 export function inspect(c: Flowchart, g = indexGraph(c)) {
   const issues: Issue[] = [];
   const out = destinations(c);
@@ -46,8 +53,14 @@ export function inspect(c: Flowchart, g = indexGraph(c)) {
     issues.push({ level: '错误', message: '地图或事件 ID 格式无效', id: root.id, field: 'event' });
   for (const n of c.nodes) {
     const targets = out.get(n.id) ?? [];
-    const problem = (level: Issue['level'], message: string, row?: string) =>
+    const problem = (level: Issue['level'], message: string, row?: string) => {
+      const owner = g.all.get(g.parent(n.id));
+      if (n.tag === 'option' && owner?.optionOrder) {
+        const i = owner.optionOrder.indexOf(n.id);
+        message = '选项 ' + (i + 1) + (n.text ? '「' + n.text.slice(0, 24) + '」' : '') + ' · ' + message;
+      }
       issues.push({ level, message, id: g.parent(n.id), row: row ?? (n.tag === 'option' ? n.id : undefined) });
+    };
     if (!reachable.has(n.id)) problem('提醒', '无法从开始节点到达');
     if (n.tag === 'choiceFlag' && !n.optionOrder?.length) problem('错误', '选择卡片没有选项');
     if (n.tag === 'option' && !n.text.trim()) problem('草稿', '选项文字为空');
@@ -59,8 +72,9 @@ export function inspect(c: Flowchart, g = indexGraph(c)) {
       (n.optionOrder || n.tag === 'choiceFlag' ? targets.length !== n.optionOrder?.length : targets.length > 1)
     )
       problem('错误', '分支连接有歧义，请检查出口');
-    if (!targets.length && n.tag !== 'end' && !n.explicitEnd)
-      problem('草稿', n.tag === 'jump' ? '尚未指定跳转目标' : '尚未连接后续或指定结束');
+    if (!targets.length && n.tag === 'jump') problem('草稿', '尚未指定跳转目标');
+    if (!targets.length && n.tag === 'option' && g.all.get(g.parent(n.id))?.tag === 'present')
+      problem('草稿', '请连接物品结果对白');
     for (const row of lines(n)) if (!row.text.trim()) problem('草稿', kinds[row.kind] + '内容为空', row.id);
   }
   return issues;

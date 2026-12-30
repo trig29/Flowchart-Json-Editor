@@ -16,7 +16,14 @@ const palette = {
   option: '#a5600a',
 };
 export function picture(chart: Flowchart) {
-  const g = indexGraph(makeRoom({ ...chart, nodes: chart.nodes.map((n) => ({ ...n, folded: false })) }));
+  // Filter before layout so both PNG and SVG omit notes, including legacy comment nodes.
+  const nodes = chart.nodes.map(n => ({
+    ...n,
+    folded: false,
+    rows: n.tag === 'comment' ? [] : n.rows?.filter(r => r.kind !== 'comment'),
+    text: n.tag === 'comment' ? '' : n.text,
+  }));
+  const g = indexGraph(makeRoom({ ...chart, nodes }));
   const bounds = g.cards.map((n) => ({ ...topLeft(n), w: width(n), h: height(n, g) }));
   const x = Math.min(...bounds.map((b) => b.x)) - 70,
     y = Math.min(...bounds.map((b) => b.y)) - 80;
@@ -66,7 +73,7 @@ export function picture(chart: Flowchart) {
       points.set(o.id, { x: x + w, y: top + optionHeight(o.text) / 2, side: true });
       result += text(x + 18, top + 26, String(i + 1), '#a5600a', true);
       wrap(o.text, 30).forEach((s, j) => (result += text(x + 46, top + 26 + j * 22, s)));
-      if (o.explicitEnd) result += text(x + w - 50, top + 26, '结束', '#bb4962');
+      if (n.tag !== 'present' && !g.edges.some(e=>e.sourceNodeId===o.id)) result += text(x + w - 50, top + 26, '结束', '#bb4962');
       top += optionHeight(o.text);
     }
     return result;

@@ -1,3 +1,4 @@
+import {parseScript} from './sampleRows';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -14,7 +15,6 @@ import {
   lines,
   link,
   merge,
-  parseScript,
   patch,
   remove,
   setLines,
@@ -38,12 +38,13 @@ function sample() {
   return { c, passage: a.id, choice: b.id, left, right, end: end.id };
 }
 
-test('批量识别保留未识别原文、角色和备注类型', () => {
+test('测试样稿合并旧备注类型，保留未识别原文和角色', () => {
   const rows = parseScript(script);
   assert.deepEqual(
     rows.map((r) => r.kind),
-    ['dialogue', 'stage', 'dialogue', 'dev', 'comment', 'dialogue', 'dialogue']
+    ['dialogue', 'stage', 'dialogue', 'comment', 'comment', 'dialogue', 'dialogue']
   );
+  assert.equal(parseScript('备注：仅供参考')[0].kind, 'comment');
   assert.equal(rows[2].actor, '何云销');
   assert.equal(rows[5].actor, '');
   assert.equal(rows[6].text, '  <未识别 & 原文> ');
@@ -143,7 +144,7 @@ test('演出和对白 ID 冲突被拒绝，图片展开折叠行且转义 XML', 
   const { svg } = picture(folded);
   assert.match(svg, /转身/);
   assert.match(svg, /&lt;未识别 &amp; 原文&gt;/);
-  assert.doesNotMatch(svg, /<未识别/);
+  assert.doesNotMatch(svg, /<未识别|停顿|待改/);
   const renamed = patch(c, passage, { text: '新题目' });
   assert.equal(makeRoom(renamed, c), renamed);
 });

@@ -69,7 +69,7 @@ test('多对白图按顺序匹配物品，其他出口和三条支线均进入�
     [['a_clipper'], 'nail_clipper'],
     [[], 'followup'],
   ] as const) {
-    const intro = advance(p, undefined, undefined, false, new Map(bag.map((k) => [k, true])));
+    const intro = advance(p, undefined, undefined, new Map(bag.map((k) => [k, true])));
     const f = advance(p, intro);
     assert.ok(p.sections[f.section].key.endsWith('_' + key));
     assert.equal(text(key === 'followup' ? f : advance(p, f)), '吹了一会儿风。');
@@ -93,7 +93,7 @@ test('出示物品只调用一次，库存不消耗，结果在同一调用内�
   ]);
   const missing = advance(p, advance(p));
   assert.equal(text(missing), '没带水壶。');
-  const prompt = advance(p, advance(p, undefined, undefined, false, new Map([['kettle', true]])));
+  const prompt = advance(p, advance(p, undefined, undefined, new Map([['kettle', true]])));
   assert.equal(prompt.step?.kind, 'present');
   for (const id of [1, 2]) {
     const result = advance(p, prompt, id);

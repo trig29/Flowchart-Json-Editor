@@ -36,7 +36,7 @@ export function CatalogPanel({ close, project }: { close: () => void; project: s
   }
   return (
     <SourceDialog title="角色与物品资料" close={close}>
-      <p>资料随剧本交付。角色游戏键用于立绘，物品可在「变量与对白图」绑定。当前资料库 · {project || '本机默认'}</p>
+      <p>资料随剧本交付。物品可在「变量与对白图」绑定。当前资料库 · {project || '本机默认'}</p>
       <div className="catalog-tools" aria-label="资料合入与备份">
         <button
           onClick={async () => {
@@ -109,12 +109,12 @@ export function CatalogPanel({ close, project }: { close: () => void; project: s
             const used =
               c.nodes.some((n) =>
                 n.rows?.some(
-                  (r) => r.actorRef === a.id || [r.left, r.right].some((p) => p && 'ref' in p && p.ref === a.id)
+                  (r) => r.actorRef === a.id
                 )
               ) || c.plot.variables.some((v) => v.itemId === a.id);
             return (
               <div className="catalog-row" key={a.id}>
-                {(['name', 'gameId'] as const).map((field) => (
+                {(['name', 'gameId'] as const).filter(field => kind === 'items' || field === 'name').map((field) => (
                   <input
                     key={field}
                     placeholder={field === 'name' ? titles[kind] + '名称' : '游戏键（可后填）'}

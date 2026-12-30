@@ -1,3 +1,5 @@
+import { readPosition, rememberPosition } from './editor/reading';
+import lesson from '../docs/教学剧本/source/plot_lesson.plot.json?raw';
 import { shortcut } from './shortcuts';
 import { MiniMap } from '@xyflow/react';
 import { BookOpen, Search, Map as MapIcon, Users, GitCompare } from 'lucide-react';
@@ -9,7 +11,7 @@ import './editor/studio.css';
 import { Settings } from './editor/Logic';
 import { pageId, pages, pageChart } from './domain/logic';
 import { SlidersHorizontal, PackageOpen, Split } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Background,
   Controls,
@@ -29,9 +31,8 @@ import {
   AlertCircle,
   ArrowDownToLine,
   ArrowUpFromLine,
-  CheckCheck,
+  PanelLeft, PanelRight, Network,
   ChevronDown,
-  ClipboardPaste,
   FilePlus2,
   FolderOpen,
   FolderTree,
@@ -47,13 +48,11 @@ import {
   Save,
   Scan,
   SquarePen,
-  StopCircle,
   Undo2,
   Waypoints,
   X,
 } from 'lucide-react';
 import { FileExplorer } from './components/FileExplorer';
-import { Guide } from './components/Guide';
 import { SourceDialog } from './components/SourceDialog';
 import { usePlotFiles } from './hooks/usePlotFiles';
 import { useUndoRedo, type UseUndoRedoResult } from './hooks/useUndoRedo';
@@ -71,29 +70,29 @@ import {
   nodeTypes,
   type Actions,
   type CardModel,
-  type Paste,
   type Selection,
   type Update,
 } from './editor/Card';
 import { Inspector, Problems } from './editor/Inspector';
 import { arrange, below, height, makeRoom, topLeft, width } from './editor/layout';
 import {
+  branchAfter,
   duplicate,
   indexGraph,
   insert,
   inspect,
+  issueTask,
   kindOf,
-  kinds,
   label,
   lines,
   link,
-  parseScript,
   patch,
   remove,
-  setLines,
   type CardKind,
 } from './editor/graph';
 import { exportPicture } from './editor/picture';
+
+const Guide = lazy(() => import('./components/Guide'));
 
 type WorkspaceProps = {
   history: UseUndoRedoResult<Flowchart>;
@@ -121,15 +120,42 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
   const [replay, setReplay] = useState<Replay>();
   const playing = !!replay;
   const [settings, configure] = useState(false);
-  const [page, switchPage] = useState(state.plot.event.entry);
+  const [help, showHelp] = useState(false);
+  const key = 'plot-position/' + JSON.stringify([files.path, state.plot.documentId]);
+  const [resume] = useState(() => files.path ? readPosition(key) : {});
+  const [page, switchPage] = useState(() => pages(state).find(p => p.id === resume.page)?.id ?? state.plot.event.entry);
+  const [library, setLibrary] = useState(() => window.innerWidth >= 960);
+  const [inspector, setInspector] = useState(false);
+  const [inherit, setInherit] = useState<string>();
+  const views = useRef(resume.views ?? {});
+  const caret = useRef(resume.caret);
+  const scroll = useRef(resume.scroll ?? 0);
+  const [initialView] = useState(() => views.current[page] ?? state.viewState ?? {x:0,y:0,scale:1});
+  const compact = () => window.innerWidth < 960;
+  function properties(id?: string, row?: string) {
+    select(id ? {ids:[id],row} : empty);
+    if (window.innerWidth < 1200) setLibrary(false);
+    setInspector(true);
+  }
+  useEffect(() => {
+    function resize() {
+      if (compact() || (window.innerWidth < 1200 && inspector)) setLibrary(false);
+    }
+    window.addEventListener('resize',resize);
+    return () => window.removeEventListener('resize',resize);
+  }, [inspector]);
   const graph = useMemo(
     () => indexGraph(playing ? { ...state, nodes: state.nodes.map((n) => ({ ...n, folded: false })) } : state),
     [state, playing]
   );
-  const issues = useMemo(() => inspect(state, graph), [state, graph]);
-  const [s, select] = useState<Selection>(empty);
+  const issues = useMemo(() => state.nodes.length === 1 ? [] : inspect(state, graph), [state, graph]);
+  const [s, select] = useState<Selection>(() => resume.selection?.ids?.every(id => graph.all.has(id)) ? resume.selection : empty);
   const [panel, show] = useState<'search' | 'diff' | 'catalog'>();
-  const [script, writeScript] = useState<Route>();
+  const [script, writeScript] = useState<Route | undefined>(() => {
+    if ((resume.mode ?? readPosition('plot-mode').mode) === 'flow') return;
+    return resume.start && graph.all.has(resume.start)
+      ? {start:resume.start, choices:new Map(resume.choices)} : routeTo(graph,s.ids[0]);
+  });
   const lastScript = useRef<Route>();
   const [minimap, showMap] = useState(false);
   const paper = useRef<HTMLDivElement>(null);
@@ -138,9 +164,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
   const [layoutHint, hint] = useState(
     () => graph.cards.some((n) => kindOf(n) === 'passage' && !n.rows) && makeRoom(state) !== state
   );
-  const [paste, setPaste] = useState<Paste>();
-  const [importText, setImportText] = useState('');
-  const [menu, showMenu] = useState(false);
+  const [menu, showMenu] = useState<false | 'file' | 'project' | 'delivery' | 'nodes'>(false);
   const [error, setError] = useState('');
   const rf = useReactFlow<CardModel>();
   const area = useRef<HTMLDivElement | null>(null);
@@ -162,11 +186,48 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
   const words = talks.reduce((sum, r) => sum + r.text.replace(/\s/g, '').length, 0);
   const selected = graph.all.get(s.ids[0]);
 
+  useEffect(() => {
+    view.current = initialView;
+    const frame = requestAnimationFrame(() => {
+      const scroller = paper.current?.querySelector('.manuscript');
+      if (scroller && scroll.current) scroller.scrollTop = scroll.current;
+      if (resume.selection?.row && s.ids[0]) focus(s.ids[0],resume.selection.row);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  useEffect(() => {
+    if (!files.path || playing) return;
+    const store = () => rememberPosition(key, { mode:script?'script':'flow',page,views:views.current,
+      selection:s, start:script?.start, choices:script ? [...script.choices] : undefined, scroll:scroll.current, caret:caret.current });
+    window.addEventListener('beforeunload',store);
+    return () => { window.removeEventListener('beforeunload',store); store(); };
+  }, [files.path, playing, script, page, s, key]);
+  function canvas(id: string) {
+    lastScript.current = script;
+    writeScript(undefined);
+    rememberPosition('plot-mode',{mode:'flow'});
+    const n = graph.all.get(id);
+    if (n) {
+      select({ids:[id]}); switchPage(pageId(state,n));
+      requestAnimationFrame(() => void rf.setCenter(n.position.x,n.position.y,{zoom:1}));
+    }
+  }
+  function placeChoice(n: Flowchart['nodes'][number], branch?: 0 | 1) {
+    const old = state.edges.filter(e => e.sourceNodeId === n.id);
+    if (old.length > 1 || n.gotoGraph || n.optionOrder?.length) return canvas(n.id);
+    if (old.length && branch === undefined) { setInherit(n.id); return; }
+    const next = branchAfter(stateRef.current,n,below(n,graph),branch);
+    edit(() => next.chart);
+    setInherit(undefined);
+    if (script) writeScript({...script, choices:new Map(script.choices).set(next.id,next.option)});
+    focus(next.id,next.option);
+  }
   function openReview(mode: Review['mode'], startId?: string) {
     showMenu(false);
     showProblems(false);
-    const snapshot = { ...stateRef.current, viewState: view.current ?? stateRef.current.viewState };
-    const result = compile(snapshot, startId);
+    if (compact()) {setLibrary(false); setInspector(false);}
+    const snapshot = stateRef.current;
+    const result = compile(snapshot, startId, mode === 'check' ? 'read' : 'game');
     if (mode === 'check' && result.program) {
       setReplay(start(result.program));
       return;
@@ -212,7 +273,10 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
     switchPage(id);
     select(empty);
     showProblems(false);
-    requestAnimationFrame(() => void rf.setViewport({ x: 0, y: 0, zoom: 1 }));
+    if (compact()) setLibrary(false);
+    const pos = views.current[id] ?? {x:0,y:0,scale:1};
+    view.current = pos;
+    requestAnimationFrame(() => void rf.setViewport({x:pos.x,y:pos.y,zoom:pos.scale}));
   }
   const visited = new Set(route);
   const pairs = new Set(route.slice(1).map((id, i) => JSON.stringify([route[i], id])));
@@ -234,8 +298,13 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
     });
     return () => cancelAnimationFrame(animation);
   }, [replay, graph, rf]);
-  function stopReplay() {
+  function stopReplay(restore = true) {
     setReplay(undefined);
+    if (restore && script) requestAnimationFrame(() => {
+      const panel = paper.current?.querySelector('.manuscript');
+      if (panel) panel.scrollTop = scroll.current;
+      if (s.ids[0] && s.row) focus(s.ids[0],s.row);
+    });
     const { x, y, scale } = view.current ?? stateRef.current.viewState ?? { x: 0, y: 0, scale: 1 };
     void rf.setViewport({ x, y, zoom: scale });
   }
@@ -253,7 +322,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
   const type = (fn: Update) => setState(makeRoom(fn(stateRef.current), stateRef.current));
   const viewport = (pos: ViewState) => {
     view.current = pos;
-    files.setViewport(pos);
+    views.current[page] = pos;
   };
   const fit = () => requestAnimationFrame(() => void rf.fitView({ padding: 0.16, maxZoom: 1, duration: 200 }));
   const organize = () => {
@@ -267,9 +336,12 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
   const locate = (id: string, row?: string) => {
     const n = graph.all.get(id);
     if (!n) return;
+    if (compact()) { setLibrary(false); setInspector(false); }
     switchPage(pageId(state, n));
     if (script) {
-      if (!followRoute(graph, script).path.some((p) => p.node.id === id)) writeScript(routeTo(graph, id));
+      const next = followRoute(graph,script).path.some(p=>p.node.id===id) ? script : routeTo(graph,id);
+      if (row && graph.owners.get(row) === id) writeScript({...next, choices:new Map(next.choices).set(id,row)});
+      else writeScript(next);
       focus(id, row);
       return;
     }
@@ -285,8 +357,10 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
     if (row) focus(id, row);
   };
   function switchMode() {
-    const id = s.ids[0],
-      row = s.row;
+    if (files.composing.current) return;
+    rememberPosition('plot-mode',{mode:script?'flow':'script'});
+    const id = graph.all.has(s.ids[0]) ? s.ids[0] : undefined,
+      row = id ? s.row : undefined;
     if (script) {
       lastScript.current = script;
       writeScript(undefined);
@@ -300,24 +374,44 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
       }
     } else {
       const last = lastScript.current;
-      const next = last && followRoute(graph, last).path.some((p) => p.node.id === id) ? last : routeTo(graph, id);
+      const next = last && graph.all.has(last.start) && followRoute(graph, last).path.some((p) => p.node.id === id) ? last : routeTo(graph, id);
       if (id && row && graph.owners.has(row)) next.choices.set(id, row);
       writeScript(next);
+      requestAnimationFrame(() => {
+        const scroller = paper.current?.querySelector('.manuscript');
+        if (scroller) scroller.scrollTop = scroll.current;
+      });
     }
     if (id) focus(id, row);
   }
   function focus(id: string, key?: string) {
     select({ ids: [id], row: key });
     let tries = 0;
+    const originalFocus = document.activeElement;
+    const placeCaret = (el: HTMLTextAreaElement) => {
+      const saved = caret.current;
+      el.focus({preventScroll:true});
+      if (key && saved?.row === key) el.setSelectionRange(saved.start,saved.end);
+      else el.setSelectionRange(el.value.length,el.value.length);
+    };
     const seek = () => {
       const box = area.current;
       if (!box) return;
-      if (paper.current && !playing) {
+      const activeElement = document.activeElement;
+      if (activeElement !== originalFocus && activeElement instanceof HTMLInputElement && activeElement.closest('.actor-field')) return;
+      if (paper.current && !paper.current.hidden) {
         const page = paper.current;
         const node = page.querySelector<HTMLElement>('[data-node="' + CSS.escape(id) + '"]');
         const line = key ? node?.querySelector<HTMLElement>('[data-row="' + CSS.escape(key) + '"]') : node;
-        (line ?? node)?.scrollIntoView({ block: 'center' });
-        line?.querySelector('textarea')?.focus({ preventScroll: true });
+        const target = line ?? node;
+        if (target) {
+          const r = target.getBoundingClientRect(), box = page.getBoundingClientRect();
+          const scroller = page.querySelector('.manuscript');
+          if (scroller && (r.top < box.top || r.bottom > box.bottom - 40))
+            scroller.scrollTop += !line || r.top < box.top ? r.top - box.top - 24 : r.bottom - box.bottom + 90;
+        }
+        const el = line?.querySelector('textarea');
+        if (el) placeCaret(el);
         return;
       }
       const card = box.querySelector<HTMLElement>('[data-node="' + CSS.escape(id) + '"]');
@@ -331,8 +425,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
       const target = el ?? card;
       if (!target) return;
       if (el instanceof HTMLTextAreaElement) {
-        el.focus({ preventScroll: true });
-        el.setSelectionRange(el.value.length, el.value.length);
+        placeCaret(el);
       }
       const r = target.getBoundingClientRect(),
         a = box.getBoundingClientRect();
@@ -369,6 +462,12 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
     const result = insert(stateRef.current, tag, at, source, edge, undefined, current);
     edit(() => result.chart);
     const n = result.chart.nodes.find((t) => t.id === result.id)!;
+    if (script) {
+      const updated = indexGraph(result.chart);
+      const ownerId = from && graph.owners.get(from);
+      const next = ownerId && from ? {...script, choices:new Map(script.choices).set(ownerId,from)} : script;
+      writeScript(followRoute(updated,next).path.some(p=>p.node.id===n.id) ? next : routeTo(updated,n.id));
+    }
     focus(n.id, n.rows?.[0]?.id ?? n.optionOrder?.[0]);
   }
   function addFromSelection(tag: CardKind) {
@@ -382,50 +481,11 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
       source &&
       !source.gotoGraph &&
       pageId(state, source) === current &&
-      !source.explicitEnd &&
       !source.optionOrder &&
       source.tag !== 'choiceFlag' &&
       source.tag !== 'end' &&
       !state.edges.some((e) => e.sourceNodeId === source.id);
     add(tag, auto ? source.id : undefined);
-  }
-  function openPaste(text = '') {
-    const id = selected && lines(selected).length ? selected.id : '';
-    const rows = id && selected ? lines(selected) : [];
-    const replace = rows.length === 1 && rows[0].kind === 'dialogue' && !rows[0].text && !rows[0].actor;
-    const at = replace ? 0 : rows.length;
-    setPaste({ id, at, rows: parseScript(text), replace });
-    setImportText(text);
-  }
-  function applyPaste() {
-    if (!paste?.rows.length) return;
-    const n = graph.all.get(paste.id);
-    let id = paste.id;
-    if (n) {
-      const rows = lines(n);
-      const { at, replace } = paste;
-      edit((c) =>
-        patch(setLines(c, n, [...rows.slice(0, at), ...paste.rows, ...rows.slice(at + (replace ? 1 : 0))]), n.id, {
-          folded: false,
-        })
-      );
-    } else {
-      const root = cards.length === 1 ? cards[0] : undefined;
-      const result = insert(
-        state,
-        'passage',
-        root ? below(root, graph) : center(),
-        root?.id,
-        undefined,
-        paste.rows,
-        current
-      );
-      edit(() => result.chart);
-      id = result.id;
-    }
-    setPaste(undefined);
-    if (script && !n) writeScript(routeTo(indexGraph(stateRef.current), id));
-    focus(id, paste.rows[0].id);
   }
   function undo(redo = false) {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -464,7 +524,10 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
     };
     const unsubscribe = window.electronAPI?.onFileCommand?.(fileCommand);
     const key = (e: KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229 || modalOpen()) return;
+      if (files.composing.current || e.isComposing || e.keyCode === 229 || modalOpen()) return;
+      if (e.key === 'F1') { e.preventDefault(); showMenu(false); showHelp(true); return; }
+      if (e.key === 'Escape' && menu) {showMenu(false);return;}
+      if (e.key === 'Escape' && compact() && (library || inspector)) {setLibrary(false); setInspector(false); return;}
       const cmd = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
       if (cmd && !e.shiftKey && (k === 'n' || k === 'o')) {
@@ -487,6 +550,8 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
       if (cmd && k === 'z') {
         e.preventDefault();
         undo(e.shiftKey);
+      } else if (script) {
+        return;
       } else if (cmd && (k === 'c' || k === 'x') && s.ids.length) {
         e.preventDefault();
         clipboard.current = { chart: state, ids: s.ids };
@@ -503,26 +568,20 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
         showProblems(false);
       }
     };
-    const onPaste = (e: ClipboardEvent) => {
-      if (document.querySelector('dialog[open]')) return;
-      if (editing(e)) return;
-      const text = e.clipboardData?.getData('text/plain');
-      if (text) {
-        e.preventDefault();
-        openPaste(text);
-      }
-    };
     window.addEventListener('keydown', key);
-    window.addEventListener('paste', onPaste);
     return () => {
       unsubscribe?.();
       window.removeEventListener('keydown', key);
-      window.removeEventListener('paste', onPaste);
     };
   });
   const tools: Actions = {
     actors,
     graph,
+    properties,
+    canvas,
+    branch: placeChoice,
+    openFile: () => void files.open(),
+    lesson: () => void files.openLesson(lesson),
     settings: () => configure(true),
     preview: (id) => openReview('check', id),
     selection: playing ? { ids: [cursorId], row: active?.row } : s,
@@ -533,10 +592,6 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
     finish: commitTransaction,
     focus,
     add,
-    paste: (v) => {
-      setImportText('');
-      setPaste(v);
-    },
     locate,
   };
   const nodes: CardModel[] = cards
@@ -626,13 +681,26 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
     }
   };
   const issueCounts = issues.reduce<Record<string, number>>(
-    (a, x) => ({ ...a, [x.level]: (a[x.level] ?? 0) + 1 }),
+    (a, x) => {
+      const task = issueTask(x,graph);
+      a[task] = (a[task] ?? 0) + 1;
+      return a;
+    },
     {}
   );
+  const pendingBranch = inherit && graph.all.get(inherit);
   const name = files.path?.split(/[\\/]/).pop() || state.plot.title;
   return (
     <Tools.Provider value={tools}>
       {files.modal}
+      {help && <Suspense fallback={null}><Guide close={()=>showHelp(false)} openCopy={files.openLesson}
+        dirty={files.dirty} savedFile={!!files.path}/></Suspense>}
+      {pendingBranch && <SourceDialog title="哪一项沿用原来的下文？" close={() => setInherit(undefined)}>
+        <p>原下文 · {label(graph.all.get(state.edges.find(e=>e.sourceNodeId===pendingBranch.id)!.targetNodeId)!)}</p>
+        <footer><button onClick={()=>setInherit(undefined)}>取消</button>
+          <button onClick={()=>placeChoice(pendingBranch,0)}>选项 1</button>
+          <button onClick={()=>placeChoice(pendingBranch,1)}>选项 2</button></footer>
+      </SourceDialog>}
       {panel === 'catalog' ? (
         <CatalogPanel close={() => show(undefined)} project={files.project} />
       ) : (
@@ -649,121 +717,84 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
           }}
         />
       )}
-      {replay && <Rehearsal session={replay} set={setReplay} close={stopReplay} />}
+      {replay && <Rehearsal session={replay} set={setReplay} close={() => stopReplay()} editHere={(id,row) => {
+        stopReplay(false);
+        if (script) writeScript(routeTo(graph,id));
+        focus(id,row);
+      }} />}
       {error && (
         <SourceDialog title="导出失败" close={() => setError('')}>
           <p>{error}</p>
         </SourceDialog>
       )}
-      {paste && (
-        <SourceDialog title="批量粘贴预览" close={() => setPaste(undefined)}>
-          {!paste.rows.length || importText ? (
-            <textarea
-              autoFocus
-              className="import-text"
-              placeholder="每行一句，可使用 角色：台词、【演出】、【旁白】"
-              value={importText}
-              onChange={(e) => {
-                setImportText(e.target.value);
-                setPaste({ ...paste, rows: parseScript(e.target.value) });
-              }}
-            />
-          ) : null}
-          <p>
-            将{paste.id ? '插入当前对白段' : '新建对白段'} · {paste.rows.length} 行
-          </p>
-          <section>
-            {paste.rows.map((r) => (
-              <div key={r.id} className="paste-line">
-                <b>{r.actor || (r.kind === 'dialogue' ? '旁白' : kinds[r.kind])}</b>
-                <span>{r.text}</span>
-              </div>
-            ))}
-          </section>
-          <footer>
-            <button onClick={() => setPaste(undefined)}>取消</button>
-            <button className="primary" disabled={!paste.rows.length} onClick={applyPaste}>
-              插入 {paste.rows.length} 行
-            </button>
-          </footer>
-        </SourceDialog>
-      )}
       <header className="top">
-        <strong className="brand">
-          <span>
-            <SquarePen />
-          </span>
-          Plot Editor
-        </strong>
-        <button title={shortcut('Ctrl+N')} onClick={files.newFile}>
-          <FilePlus2 />
-          新建
-        </button>
-        <button title={shortcut('Ctrl+O')} onClick={() => files.open()}>
-          <FolderOpen />
-          打开
-        </button>
-        <button onClick={() => files.open(undefined, true)}>
-          <ArrowUpFromLine />
-          导入副本
-        </button>
-        <i />
-        <button title={shortcut('撤回（Ctrl+Z）')} disabled={!history.canUndo} onClick={() => undo()}>
-          <Undo2 />
-        </button>
-        <button title={shortcut('重做（Ctrl+Shift+Z）')} disabled={!history.canRedo} onClick={() => undo(true)}>
-          <Redo2 />
-        </button>
-        <span className="pathPill" title={files.path ?? undefined}>
-          {files.dirty ? '● ' : ''}
-          {name}
-        </span>
-        <button title={shortcut('Ctrl+S')} onClick={() => files.save()}>
-          <Save />
-          保存
-        </button>
-        <button title={shortcut('Ctrl+Shift+S')} onClick={() => files.save('as')}>另存为</button>
-        <button className="primary" onClick={() => files.save('export')}>
-          <ArrowDownToLine />
-          导出可编辑流程图
-        </button>
-        <button title="更多导出与恢复" onClick={() => showMenu(!menu)}>
-          更多导出 <ChevronDown />
-        </button>
-        {menu && (
-          <>
-            <div className="dismiss" onClick={() => showMenu(false)} />
-            <div className="more">
-              <button onClick={() => openReview('game')}>
-                <FileCode2 />
-                导出游戏文件
-              </button>
-              <button onClick={() => openReview('bundle')}>
-                <Archive />
-                导出完整交付包
-              </button>
-              <hr />
-              <small>图片仅供审阅，无法重新编辑</small>
-              <button onClick={() => image('png')}>
-                <ImageDown />
-                导出 PNG
-              </button>
-              <button onClick={() => image('svg')}>
-                <ImageDown />
-                导出 SVG
-              </button>
-              <button
-                onClick={() => {
-                  showMenu(false);
-                  files.showRecovery();
-                }}
-              >
-                <History />
-                恢复草稿 · {files.draftCount}
-              </button>
-            </div>
-          </>
-        )}
+        <span className="app-mark" title="Plot Editor · M10"><SquarePen /></span>
+        <button className="toggle" title="大纲与文件" aria-pressed={library} onClick={() => {
+          if (!library && window.innerWidth < 1200) setInspector(false);
+          setLibrary(!library);
+        }}><PanelLeft/></button>
+        <button aria-expanded={menu==='file'} onClick={()=>showMenu('file')}>文件<ChevronDown/></button>
+        <button aria-expanded={menu==='project'} onClick={()=>showMenu('project')}>项目<ChevronDown/></button>
+        <div className="undo-pair">
+          <button title={shortcut('撤回（Ctrl+Z）')} disabled={!history.canUndo} onClick={() => undo()}><Undo2/></button>
+          <button title={shortcut('重做（Ctrl+Shift+Z）')} disabled={!history.canRedo} onClick={() => undo(true)}><Redo2/></button>
+        </div>
+        <div className="document-name">
+          <span className="pathPill" title={files.path ?? name}>{name}</span>
+          <button className={'save-state'+(files.failed?' danger':'')} title={shortcut('保存 · Ctrl+S')} onClick={() => files.save()}>
+            <Save/>{files.status}
+          </button>
+        </div>
+        <div className="modes">
+          <button aria-pressed={!!script} onClick={() => !script && switchMode()}><BookOpen/>剧本</button>
+          <button aria-pressed={!script} onClick={() => script && switchMode()}><Network/>流程图</button>
+        </div>
+        <button className="toggle" title="属性" aria-pressed={inspector} onClick={() => {
+          if (!inspector && window.innerWidth < 1200) setLibrary(false);
+          setInspector(!inspector);
+        }}><PanelRight/><span>属性</span></button>
+        <button title="交付与导出" aria-expanded={menu==='delivery'} onClick={()=>showMenu('delivery')}>交付<ChevronDown/></button>
+        <button className="primary play-story" disabled={state.nodes.length===1} title={state.nodes.length===1?'写下第一句后即可预演':undefined} onClick={() => openReview('check')}><Play/>预演</button>
+        {menu && menu!=='nodes' && <>
+          <div className="dismiss" onClick={()=>showMenu(false)}/>
+          <div className={'more app-menu ' + menu} onClick={()=>showMenu(false)}>
+            {menu==='file' && <>
+              <button onClick={files.newFile}><FilePlus2/>新建<small aria-hidden="true">{shortcut('Ctrl+N')}</small></button>
+              <button onClick={()=>files.open()}><FolderOpen/>打开<small aria-hidden="true">{shortcut('Ctrl+O')}</small></button>
+              <button onClick={()=>files.open(undefined,true)}><ArrowUpFromLine/>打开为副本<small aria-hidden="true">保留原件</small></button>
+              <hr/>
+              <button onClick={()=>files.save()}><Save/>保存<small aria-hidden="true">{shortcut('Ctrl+S')}</small></button>
+              <button title={shortcut('Ctrl+Shift+S')} onClick={()=>files.save('as')}><Save/>另存为<small aria-hidden="true">切换到新文件</small></button>
+              <button onClick={files.showRecovery}><History/>恢复草稿 · {files.draftCount}</button>
+              <button onClick={()=>{setLibrary(true);showProject(true);if(window.innerWidth<1200)setInspector(false);}}><FolderTree/>项目文件夹</button>
+              <hr/>
+              <button onClick={()=>undo()} disabled={!history.canUndo}><Undo2/>撤回</button>
+              <button onClick={()=>undo(true)} disabled={!history.canRedo}><Redo2/>重做</button>
+            </>}
+            {menu==='project' && <>
+              <button onClick={()=>properties()}><LayoutList/>剧本与游戏信息</button>
+              <button onClick={()=>show('search')}><Search/>全文搜索<small aria-hidden="true">{shortcut('Ctrl+F')}</small></button>
+              <button onClick={()=>show('catalog')}><Users/>角色与物品</button>
+              <button onClick={()=>configure(true)}><SlidersHorizontal/>变量与对白图</button>
+              <button onClick={()=>show('diff')}><GitCompare/>版本对比</button>
+              <button onClick={()=>showMap(!minimap)} aria-pressed={minimap}><MapIcon/>小地图</button>
+              <button onClick={()=>{setLibrary(true);showProject(false);if(window.innerWidth<1200)setInspector(false);}}><ListTree/>打开大纲</button>
+              <button onClick={()=>showHelp(true)}><BookOpen/>帮助中心<small aria-hidden="true">F1</small></button>
+            </>}
+            {menu==='delivery' && <>
+              <button onClick={()=>files.save('export')}><ArrowDownToLine/>导出可编辑副本</button>
+              <small>发给编剧 · 继续编辑当前稿件</small>
+              <hr/>
+              <button onClick={()=>image('png')}><ImageDown/>导出 PNG</button>
+              <button onClick={()=>image('svg')}><ImageDown/>导出 SVG</button>
+              <small>发给审阅者 · 图片不可编辑</small>
+              <hr/>
+              <button onClick={()=>openReview('game')}><FileCode2/>导出游戏文件</button>
+              <button onClick={()=>openReview('bundle')}><Archive/>导出完整交付包</button>
+              <small>交给开发者 · JSON、GD 或 ZIP</small>
+            </>}
+          </div>
+        </>}
       </header>
       {(files.tabs.length > 1 || (files.tabs.length > 0 && !files.path)) && (
         <nav className="file-tabs">
@@ -783,7 +814,17 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
           {!files.path && <div className="current">当前草稿</div>}
         </nav>
       )}
-      <main className="workspace">
+      <main className={'workspace studio' + (library ? ' with-library' : '') + (inspector ? ' with-inspector' : '') + (playing ? ' is-playing' : '')}
+        onSelect={e => {
+          const el = e.target;
+          if (!(el instanceof HTMLTextAreaElement) || playing) return;
+          const row = el.closest<HTMLElement>('[data-row]')?.dataset.row;
+          if (row) caret.current = {row,start:el.selectionStart,end:el.selectionEnd};
+        }}
+        onScrollCapture={e => {
+          if (!playing && e.target instanceof HTMLElement && e.target.matches('.manuscript')) scroll.current = e.target.scrollTop;
+        }}>
+        {(library || inspector) && <div className="drawer-dismiss" onClick={()=>{setLibrary(false); setInspector(false)}}/>}
         <aside className="library">
           <div className="tabs">
             <button className={!project ? 'chosen' : ''} onClick={() => showProject(false)}>
@@ -808,30 +849,11 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
           </div>
           {!project && (
             <div className="outline">
-              <div className="studio-links">
-                <button onClick={() => show('search')} title={shortcut('全文搜索 Ctrl+F')}>
-                  <Search />
-                  全文搜索
-                </button>
-                <button onClick={() => show('catalog')}>
-                  <Users />
-                  资料
-                </button>
-                <button onClick={() => show('diff')}>
-                  <GitCompare />
-                  版本对比
-                </button>
-                <button onClick={() => showMap(!minimap)} aria-pressed={minimap}>
-                  <MapIcon />
-                  小地图
-                </button>
-              </div>
+              <button className="search-link" onClick={() => show('search')} title={shortcut('全文搜索 Ctrl+F')}>
+                <Search/>全文搜索<small aria-hidden="true">{shortcut('Ctrl+F')}</small>
+              </button>
               <GroupList page={current} />
               <div className="graph-switch">
-                <button onClick={() => configure(true)}>
-                  <SlidersHorizontal />
-                  变量与对白图
-                </button>
                 {state.plot.graphs?.length ? (
                   <select aria-label="切换对白图" value={current} onChange={(e) => go(e.target.value)}>
                     {pages(state).map((p) => (
@@ -865,78 +887,36 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
                   </button>
                 );
               })}
-              <button className="outline-add" onClick={() => addFromSelection('passage')}>
+              {!script && <button className="outline-add" onClick={() => addFromSelection('passage')}>
                 <Plus />
                 添加对白段
-              </button>
+              </button>}
             </div>
           )}
-          <Guide openCopy={files.openLesson} />
+          <button className="recovery" title="帮助中心（F1）" onClick={()=>showHelp(true)}><BookOpen/>帮助中心<small aria-hidden="true">F1</small></button>
           <button className="recovery" onClick={files.showRecovery}>
             <History />
             恢复草稿 <small>{files.draftCount}</small>
           </button>
         </aside>
         <div className="board">
-          <div className="tools">
-            <button className="mode-switch" onClick={switchMode}>
-              <BookOpen />
-              {script ? '流程图' : '剧本'}
-            </button>
-            {!script && (
-              <>
-                <button className="fabAddNode" title="添加对白段" onClick={() => addFromSelection('passage')}>
-                  <MessageSquarePlus />
-                  对白段
-                </button>
-                <button onClick={() => addFromSelection('choiceFlag')}>
-                  <GitFork />
-                  选择
-                </button>
-                <button onClick={() => addFromSelection('condition')}>
-                  <Split />
-                  判断
-                </button>
-                <button onClick={() => addFromSelection('action')}>
-                  <SlidersHorizontal />
-                  状态
-                </button>
-                <button onClick={() => addFromSelection('present')}>
-                  <PackageOpen />
-                  出示物品
-                </button>
-                <button onClick={() => addFromSelection('jump')}>
-                  <Waypoints />
-                  跳转
-                </button>
-                <button onClick={() => addFromSelection('end')}>
-                  <StopCircle />
-                  结束
-                </button>
-                <i />
-              </>
-            )}{' '}
-            <button onClick={() => openPaste()}>
-              <ClipboardPaste />
-              批量粘贴
-            </button>
-            <span />
-            <button className="play-story" onClick={() => openReview('check')}>
-              <Play />
-              预演
-            </button>
-            {!script && (
-              <>
-                <button title="整理画布" onClick={organize}>
-                  <GalleryVerticalEnd />
-                  整理
-                </button>
-                <button title="适应画布" onClick={fit}>
-                  <Scan />
-                </button>
-              </>
-            )}
-          </div>
+          {!script && <div className="tools">
+            <button className="fabAddNode" title="添加对白段" onClick={()=>addFromSelection('passage')}><MessageSquarePlus/>对白段</button>
+            <button onClick={()=>addFromSelection('choiceFlag')}><GitFork/>选择</button>
+            <button aria-expanded={menu==='nodes'} onClick={()=>showMenu('nodes')}>更多节点<ChevronDown/></button>
+            {menu==='nodes' && <>
+              <div className="dismiss" onClick={()=>showMenu(false)}/>
+              <div className="more node-menu" onClick={()=>showMenu(false)}>
+                <button onClick={()=>addFromSelection('condition')}><Split/>判断</button>
+                <button onClick={()=>addFromSelection('action')}><SlidersHorizontal/>状态</button>
+                <button onClick={()=>addFromSelection('present')}><PackageOpen/>出示物品</button>
+                <button onClick={()=>addFromSelection('jump')}><Waypoints/>跳转</button>
+              </div>
+            </>}
+            <span/>
+            <button title="整理画布" onClick={organize}><GalleryVerticalEnd/><b>整理</b></button>
+            <button title="适应画布" onClick={fit}><Scan/></button>
+          </div>}
           {script && (
             <div hidden={playing} className="paper" ref={paper}>
               <Manuscript route={script} change={writeScript} />
@@ -961,7 +941,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
               edges={edges}
               nodeTypes={nodeTypes}
               edgeTypes={edgeTypes}
-              defaultViewport={{ x: view.current?.x ?? 0, y: view.current?.y ?? 0, zoom: view.current?.scale ?? 1 }}
+              defaultViewport={{ x: initialView.x, y: initialView.y, zoom: initialView.scale }}
               onMoveEnd={(_, v) => !playing && viewport({ x: v.x, y: v.y, scale: v.zoom })}
               onNodesChange={playing ? undefined : onNodesChange}
               onEdgesChange={playing ? undefined : onEdgesChange}
@@ -1019,25 +999,21 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
         <aside className="inspector">
           <header>
             <LayoutList />
-            属性
+            属性<button title="收起属性" onClick={()=>setInspector(false)}><X/></button>
           </header>
-          <Inspector />
+          <Inspector key={s.ids[0]}/>
         </aside>
       </main>
       <footer className="status">
-        <span>
-          <CheckCheck />
-          {files.dirty ? '未保存' : files.path ? '已保存' : '新建草稿'}
-        </span>
         <span className="notice">{files.notice}</span>
         <span>{words} 字</span>
         <span>{talks.length} 句对白</span>
         <span>{optionCount} 个选项</span>
         <span>{stageCount} 处演出</span>
-        <button className={issueCounts['错误'] ? 'danger' : ''} onClick={() => showProblems(!problems)}>
+        <button className={issueCounts['预演'] ? 'danger' : ''} onClick={() => showProblems(!problems)}>
           <AlertCircle />
-          检查 · {issues.length}
-          {['错误', '草稿', '提醒'].filter((k) => issueCounts[k]).map((k) => '　' + issueCounts[k] + k)}
+          检查
+          {['预演', '游戏导出', '创作提醒'].filter(k => issueCounts[k]).map(k => '　' + k + ' ' + issueCounts[k])}
           {problems && <X />}
         </button>
       </footer>

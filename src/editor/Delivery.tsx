@@ -17,7 +17,7 @@ export type Review = {
 };
 
 export function Delivery({ review, close, play }: { review: Review; close: () => void; play: () => void }) {
-  const { graph, locate, select } = useContext(Tools);
+  const { graph, locate, properties, settings } = useContext(Tools);
   const { files, result, source } = review;
   const [bundle, choose] = useState(review.mode === 'bundle');
   const [tab, setTab] = useState<'gd' | 'json'>('json');
@@ -28,18 +28,19 @@ export function Delivery({ review, close, play }: { review: Review; close: () =>
   const output = files?.[tab];
   const { event, map } = result.program ?? {};
   const privateNotes = graph.cards.some((n) => lines(n).some((r) => r.kind === 'comment'));
-  function jump(target: Source, names = false) {
+  function jump(target: Source, names?: 'event' | 'graph') {
     if (busy) return;
     close();
     if (names) {
-      select({ ids: [] });
+      if (names === 'graph') settings();
+      else properties();
       return;
     }
     requestAnimationFrame(() => locate(target.id, target.row));
   }
   async function save() {
     if (!files || !event || !map || busy) return;
-    if (bundle && privateNotes && !confirm('交付包中的可编辑流程图含创作备注，确认一起发送吗？')) return;
+    if (bundle && privateNotes && !confirm('交付包中的可编辑源稿含备注，接收者可以看到。继续导出？')) return;
     setBusy(true);
     setSaved('');
     setFailure('');
@@ -69,7 +70,7 @@ export function Delivery({ review, close, play }: { review: Review; close: () =>
       <div className="delivery">
         {notes.length > 0 && (
           <details className="handoff">
-            <summary>演出、开发备注与待绑定资料 · {notes.length}</summary>
+            <summary>演出与待绑定资料 · {notes.length}</summary>
             <div className="entry-list">
               {notes.map((note, i) => (
                 <EntryLink key={i} entry={note} go={() => jump(note)} />
@@ -80,7 +81,8 @@ export function Delivery({ review, close, play }: { review: Review; close: () =>
         {result.issues.length > 0 && (
           <div className="export-issues">
             {result.issues.map((issue, i) => (
-              <button className="issue" key={i} onClick={() => jump(issue, issue.field === 'event')}>
+              <div className="check-item" key={i}>
+              <button className="issue" onClick={() => jump(issue, issue.field)}>
                 <em data-level={issue.level}>{issue.level}</em>
                 <span>
                   {issue.message}
@@ -88,11 +90,12 @@ export function Delivery({ review, close, play }: { review: Review; close: () =>
                 </span>
                 <ArrowUpRight />
               </button>
+              </div>
             ))}
           </div>
         )}
         {!files ? (
-          <p>点击问题返回编辑。草稿仍可保存和导出可编辑流程图。</p>
+          <p>点击问题返回编辑。草稿仍可保存和导出可编辑副本。</p>
         ) : (
           <>
             <div className="export-tabs">

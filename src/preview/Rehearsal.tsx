@@ -23,26 +23,27 @@ export function Rehearsal({
   session,
   set,
   close,
+  editHere,
 }: {
   session: Replay;
   set: (v: Replay) => void;
   close: () => void;
+  editHere: (id: string, row?: string) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [skip, setSkip] = useState(false);
-  const [brief, setBrief] = useState(false);
   const [paused, pause] = useState(false);
   const { program, frames } = session;
   const frame = frames[frames.length - 1];
   const { step } = frame;
+  const source = [...frames].reverse().find(f => f.step)?.step?.source;
   const [mock, setMock] = useState<Values>(() => new Map(program.variables.map((v) => [v.id, v.initial])));
   function restart() {
     pause(false);
-    set({ program, frames: [advance(program, undefined, undefined, skip, mock)], overrides: mock });
+    set({ program, frames: [advance(program, undefined, undefined, mock)], overrides: mock });
   }
-  const back = (i: number) => {
+  const back = () => {
     pause(true);
-    set({ ...session, frames: frames.slice(0, i + 1) });
+    set({ ...session, frames: frames.slice(0, -1) });
   };
   const limited = frames.length >= LIMIT;
   const canNext = !!step && !('branches' in step) && !limited;
@@ -51,28 +52,18 @@ export function Rehearsal({
     dialog.showModal();
     return () => dialog.close();
   }, []);
-  const next = (value?: number, ignore = skip) => {
-    if (!limited) set({ ...session, frames: [...frames, advance(program, frame, value, ignore)] });
+  const next = (value?: number) => {
+    if (!limited) set({ ...session, frames: [...frames, advance(program, frame, value)] });
   };
   const part = program.sections[frame.section];
-  const delay =
-    step?.kind === 'stage' && brief
-      ? 1.5
-      : step?.kind === 'dialogue'
-        ? (step.duration ?? (step.automatic ? readingTime(step.text) : undefined))
-        : undefined;
+  const delay = step?.kind === 'dialogue'
+    ? (step.duration ?? (step.automatic ? readingTime(step.text) : undefined))
+    : undefined;
   useEffect(() => {
     if (delay === undefined || paused || !canNext) return;
     const timer = setTimeout(() => next(), Math.min(delay * 1000, 2147483647));
     return () => clearTimeout(timer);
-  }, [frame, paused, delay, skip, canNext]);
-  const faces = ['', ''];
-  for (const f of frames)
-    if (f.step?.kind === 'dialogue') {
-      [f.step.left, f.step.right].forEach((side, i) => {
-        if (side) faces[i] = 'clear' in side ? '' : side.actor + ' ' + side.face;
-      });
-    }
+  }, [frame, paused, delay, canNext]);
   return (
     <dialog
       className="rehearsal"
@@ -81,7 +72,7 @@ export function Rehearsal({
       onKeyDown={(e) => {
         e.stopPropagation();
         if ((e.target as HTMLElement).closest('input,select')) return;
-        if (e.key === 'ArrowLeft' && frames.length > 1) back(frames.length - 2);
+        if (e.key === 'ArrowLeft' && frames.length > 1) back();
         if (e.key === 'ArrowRight' && canNext) next();
       }}
     >
@@ -93,16 +84,13 @@ export function Rehearsal({
         </button>
       </header>
       <section>
-        <small>
-          {part?.key} · 第 {frames.length} 步　
-          {part?.title || (part?.block !== undefined ? '对白块 ' + part.block : '')}
-        </small>
+        <small>第 {frames.length} 步{part?.title ? ' · ' + part.title : ''}</small>
         {limited ? (
           <h3>已到预演步数上限，请回退或重新开始。</h3>
         ) : frame.stopped ? (
           <h3>{frame.stopped}</h3>
         ) : !step ? (
-          <h3>{frame.stopped || '剧情结束'}</h3>
+          <h3>剧情结束</h3>
         ) : 'branches' in step ? (
           <>
             <h3>
@@ -123,12 +111,6 @@ export function Rehearsal({
             <p>{step.text}</p>
           </>
         )}
-        {faces.some(Boolean) && (
-          <div className="face-hints">
-            <span>左 · {faces[0] || '空'}</span>
-            <span>右 · {faces[1] || '空'}</span>
-          </div>
-        )}
         {step?.kind === 'dialogue' && step.cue && (
           <aside className="cue-note">
             cue · {step.cue}　{step.cueNote}
@@ -140,32 +122,6 @@ export function Rehearsal({
           </button>
         )}
       </section>
-      <label>
-        <input
-          type="checkbox"
-          checked={skip}
-          onChange={(e) => {
-            setSkip(e.target.checked);
-            if (e.target.checked && step?.kind === 'stage') next(undefined, true);
-          }}
-        />{' '}
-        跳过演出
-      </label>
-      {!skip && (
-        <label>
-          演出提示
-          <select
-            value={brief ? 'brief' : 'wait'}
-            onChange={(e) => {
-              setBrief(e.target.value === 'brief');
-              pause(false);
-            }}
-          >
-            <option value="wait">等待确认</option>
-            <option value="brief">短暂显示 1.5 秒</option>
-          </select>
-        </label>
-      )}
       {program.variables.length > 0 && (
         <details className="sim">
           <summary>变量与模拟背包</summary>
@@ -199,21 +155,9 @@ export function Rehearsal({
           <button onClick={restart}>应用模拟值并重演</button>
         </details>
       )}
-      <details className="sim">
-        <summary>访问记录 · {frames.length}</summary>
-        {frames.map((f, i) => (
-          <button key={i} disabled={i === frames.length - 1} onClick={() => back(i)}>
-            {i + 1} · {program.sections[f.section]?.key}{' '}
-            {f.step
-              ? 'text' in f.step
-                ? f.step.text.slice(0, 22)
-                : f.step.kind === 'present'
-                  ? '出示物品'
-                  : '选择'
-              : '结束'}
-          </button>
-        ))}
-      </details>
+      {source && <button className="edit-source" onClick={() => editHere(source.id, source.row)}>
+        编辑此处
+      </button>}
       <footer>
         <button
           title="重新开始"
@@ -223,7 +167,7 @@ export function Rehearsal({
         >
           <RotateCcw />
         </button>
-        <button disabled={frames.length < 2} onClick={() => back(frames.length - 2)}>
+        <button disabled={frames.length < 2} onClick={back}>
           <ArrowLeft />
           上一步
         </button>

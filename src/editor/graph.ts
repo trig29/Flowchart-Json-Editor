@@ -36,27 +36,6 @@ export const label = (n: Node) => {
     .slice(0, 18);
   return summary && caption(n) === '对白段' ? summary : caption(n);
 };
-export function parseScript(text: string): Row[] {
-  return text
-    .replace(/\r\n?/g, '\n')
-    .split('\n')
-    .filter((s) => s.trim())
-    .map((s) => {
-      const note = s.match(
-        /^\s*(?:【(演出|开发备注|创作备注|备注|旁白)】|(演出|开发备注|创作备注|备注|旁白)\s*[：:])\s*(.*)$/
-      );
-      if (note) {
-        const k = note[1] || note[2];
-        return line(
-          k === '旁白' ? 'dialogue' : k === '演出' ? 'stage' : k === '开发备注' ? 'dev' : 'comment',
-          note[3]
-        );
-      }
-      const speech = s.match(/^\s*([^：:\n]{1,24}?)\s*[：:]\s*(.*)$/);
-      return speech ? line('dialogue', speech[2], speech[1].trim()) : line('dialogue', s);
-    });
-}
-
 export function patch(c: Flowchart, id: string, fields: Partial<Node>) {
   return { ...c, nodes: c.nodes.map((n) => (n.id === id ? { ...n, ...fields } : n)) };
 }
@@ -306,4 +285,57 @@ export function addGraph(c: Flowchart, name: string, key: string, id: string = u
 }
 export function jumpGraph(c: Flowchart, id: string, to: string) {
   return patch(link(c, id), id, { gotoGraph: to || undefined });
+}
+
+// Reuse an existing continuation only after the writer has chosen its new branch.
+export function branchAfter(c: Flowchart, source: Node, position: Position, inherit?: 0 | 1) {
+  const old = c.edges.filter(e => e.sourceNodeId === source.id);
+  if (source.optionOrder?.length || source.gotoGraph || !lines(source).length || old.length > 1 ||
+      (old.length && inherit === undefined)) throw Error('请先确认原有下文的去向');
+  const result = insert(c, 'choiceFlag', position, source.id);
+  const owner = result.chart.nodes.find(n => n.id === result.id)!;
+  const option = result.chart.nodes.find(n => n.id === owner.optionOrder![inherit ?? 0])!;
+  if (old.length) {
+    result.chart = reconcileIds({
+      ...result.chart,
+      edges: [...result.chart.edges, { ...old[0], sourceNodeId: option.id, sourcePointId: port(option, 'output') }],
+    });
+  }
+  return { ...result, option: option.id };
+}
+
+/** A deleted block never owns its downstream passages. Only its own option rows go with it. */
+export function blockLinks(chart: Flowchart, node: Node) {
+  const removed = expand(chart, [node.id]);
+  const incoming = chart.edges.filter(e => !removed.has(e.sourceNodeId) && e.targetNodeId === node.id);
+  const targets = new Set(chart.edges.filter(e => removed.has(e.sourceNodeId) && !removed.has(e.targetNodeId))
+    .map(e => e.targetNodeId));
+  const safe = chart.nodes.filter(t => targets.has(t.id) && t.tag !== 'root' && t.tag !== 'option' &&
+    !incoming.some(e => e.sourceNodeId === t.id));
+  const referenced = chart.nodes.some(n => !removed.has(n.id) && n.when?.terms.some(t => t.chosen && removed.has(t.ref)));
+  return { incoming, safe, referenced };
+}
+
+export function deleteBlock(chart: Flowchart, node: Node, keep?: string) {
+  if (node.tag === 'root') return chart;
+  const { incoming, safe, referenced } = blockLinks(chart,node);
+  if (referenced) throw Error('请先移除其他条件对本块选项的引用');
+  const target = safe.find(t=>t.id===keep);
+  if (keep && !target) throw Error('无法连接到选定的后续');
+  const result = remove(chart,[node.id]);
+  if (!target) return result;
+  return reconcileIds({...result,edges:[...result.edges,...incoming.map(e=>({
+    ...e,targetNodeId:target.id,targetPointId:port(target,'input'),
+  }))]});
+}
+
+// Older files may have a dedicated end card. Leave special jump targets and
+// malformed links intact for inspection. Reading a file alone never writes it.
+export function forEditing(chart: Flowchart) {
+  const ends = chart.nodes.filter(n => n.tag === 'end');
+  if (!ends.length) return chart;
+  const graph = indexGraph(chart);
+  const simple = ends.filter(n => !chart.edges.some(e => e.sourceNodeId === n.id ||
+    (e.targetNodeId === n.id && graph.all.get(e.sourceNodeId)?.tag === 'jump')));
+  return simple.length ? remove(chart,simple.map(n=>n.id)) : chart;
 }

@@ -34,7 +34,7 @@ test('教学稿两条分支在落点汇合，生成文件与随包范例一致',
   const { json, gd } = generate(result);
   for (const file of [json, gd]) {
     assert.equal(file.content, (await readFile(base + 'game/' + file.name, 'utf8')).replace(/\r\n/g, '\n'));
-    assert.doesNotMatch(file.content, /只随源稿交付/);
+    assert.doesNotMatch(file.content, /只随源稿交付|两条分支在这里汇合，风声只播放一次/);
   }
   assert.match(gd.content, /play_dialogue\(0\)[\s\S]+TODO 演出：.*\[S001\][\s\S]+continue_dialogue\(\)/);
 });

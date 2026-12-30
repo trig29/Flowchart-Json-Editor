@@ -97,8 +97,6 @@ export function entries(c: Flowchart) {
             r.text,
             r.cue,
             r.cueNote,
-            r.left && 'actor' in r.left ? r.left.actor + ' ' + r.left.face : '',
-            r.right && 'actor' in r.right ? r.right.actor + ' ' + r.right.face : '',
           ]
             .filter(Boolean)
             .join('　'),
@@ -212,10 +210,10 @@ export function handoff(c: Flowchart) {
   const notes: Entry[] = [];
   for (const e of all) {
     const r = e.row && rows.get(e.row);
-    if (!r) continue;
-    if (r.kind === 'dev' || r.kind === 'stage') notes.push(e);
+    if (!r || r.kind === 'comment') continue;
+    if (r.kind === 'stage') notes.push(e);
     if (r.kind === 'dialogue' && (r.cue || r.cueNote)) notes.push({ ...e, title: 'cue · ' + (r.cue || '待填') });
-    if ([r.left, r.right].some((p) => p && 'actor' in p && !p.actor)) notes.push({ ...e, title: '未绑定立绘' });
+
   }
   for (const v of c.plot.variables)
     if (v.binding && !v.gameId) notes.push({ ...all.find((e) => e.key === 'v:' + v.id)!, title: '未绑定变量' });

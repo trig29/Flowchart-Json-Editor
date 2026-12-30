@@ -24,17 +24,19 @@ const header = z.object({
   exportSettings: meta,
 }).strict();
 
-const portrait = z.union([z.object({clear:z.literal(true)}).strict(),z.object({actor:z.string(),face:z.string(),ref:id.optional()}).strict()]);
+// Accept legacy row fields, but never include them in the current model or exports.
 const logicNode = z.object({
   id, tag: z.enum(['root', 'dialogue', 'option', 'choiceFlag', 'comment', 'stage', 'passage', 'jump', 'end','condition','action','present']),
   automatic:z.boolean().optional(), graphId:id.optional(),gotoGraph:id.optional(),when:rule.optional(),once:z.boolean().optional(),actions:z.array(action).optional(),itemRef:z.string().optional(),
   text: z.string(), actor: z.string().optional(), metadata: meta,
   rows: z.array(z.object({
     actorRef:id.optional(), duration:z.number().finite().nonnegative().optional(),
-    left:portrait.optional(),right:portrait.optional(),cue:z.string().optional(),cueNote:z.string().optional(),
-    id, kind: z.enum(['dialogue','stage','dev','comment']), text: z.string(),
-    actor: z.string().optional(), stageId: z.string().regex(/^S\d+$/).optional(), metadata: meta,
-  }).strict()).min(1).optional(),
+    left:z.unknown().optional(),right:z.unknown().optional(),cue:z.string().optional(),cueNote:z.string().optional(),
+    id,
+    // Older v2 drafts used dev for notes that were emitted as script comments.
+    kind: z.enum(['dialogue','stage','dev','comment']).transform(kind => kind === 'dev' ? 'comment' : kind),
+    text: z.string(), actor: z.string().optional(), stageId: z.string().regex(/^S\d+$/).optional(), metadata: meta,
+  }).strict().transform(({ left, right, ...row }) => row)).min(1).optional(),
   optionOrder: z.array(id).optional(), choiceId: count.optional(),
   stageId: z.string().regex(/^S\d+$/).optional(), explicitEnd: z.boolean().optional(),
 }).strict();
@@ -60,7 +62,7 @@ const schema = header.extend({
 
 export type PlotHeader = z.infer<typeof header> & { groups?: Record<string, unknown>[] };
 export const defaultView = { x: 0, y: 0, scale: 1 };
-export function newHeader(title = '未命名流程图'): PlotHeader {
+export function newHeader(title = '未命名剧本'): PlotHeader {
   return {
     format: 'plot-editor', schemaVersion: 2, documentId: crypto.randomUUID(), title,
     event: { map: '', name: '', entry: 'main' },

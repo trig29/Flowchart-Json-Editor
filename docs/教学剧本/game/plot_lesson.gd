@@ -39,7 +39,6 @@ func run_event() -> void:
 				step = 3
 			# 落点 · 纸飞机绕了半圈，落在两人脚边。
 			3:
-				# 两条分支在这里汇合，风声只播放一次。
 				await play_dialogue(3)
 				if not is_event_running():
 					return

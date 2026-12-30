@@ -17,7 +17,7 @@ export type Branch = {
 };
 export type Step =
   | { kind: 'visit'; source: Source }
-  | (Omit<Row, 'kind' | 'id'> & { kind: 'dialogue' | 'stage' | 'dev'; source: Source; automatic?: boolean })
+  | (Omit<Row, 'kind' | 'id'> & { kind: 'dialogue' | 'stage'; source: Source; automatic?: boolean })
   | { kind: 'action'; source: Source; actions: Action[] }
   | { kind: 'condition' | 'choice'; source: Source; branches: Branch[] }
   | { kind: 'present'; source: Source; branches: Branch[]; item: string; blocks?: number[] };
@@ -47,7 +47,7 @@ export interface Compilation {
 export const ordered = (options: Branch[]) => [...options].sort((a, b) => a.value - b.value);
 const reserved = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i;
 
-export function compile(input: Flowchart, startId?: string): Compilation {
+export function compile(input: Flowchart, startId?: string, purpose: 'game' | 'read' = 'game'): Compilation {
   const rootId =
     startId ?? input.nodes.find((n) => n.tag === 'root' && pageId(input, n) === input.plot.event.entry)?.id ?? '';
   let chart: Flowchart;
@@ -61,6 +61,7 @@ export function compile(input: Flowchart, startId?: string): Compilation {
   const root = g.all.get(rootId);
   if (!root || root.tag === 'option')
     return { issues: [{ id: rootId, level: '错误', message: '预演起点无效' }], canExport: false };
+  const trial = purpose === 'read';
   const outgoing = destinations(chart);
   const reachable = new Set([root.id]);
   for (const id of reachable) for (const target of outgoing.get(id) ?? []) reachable.add(target);
@@ -77,7 +78,7 @@ export function compile(input: Flowchart, startId?: string): Compilation {
     if ((!reachable.has(issue.id) && issue.level !== '提醒') || (reachable.has(issue.id) && issue.level === '提醒'))
       continue;
     const row = issue.row && lines(g.all.get(issue.id)!).find((r) => r.id === issue.row);
-    if (row && (row.kind === 'comment' || row.kind === 'dev')) continue;
+    if (row && row.kind === 'comment') continue;
     issues.push({ ...issue, level: issue.level === '草稿' ? '错误' : issue.level });
   }
   if (reserved.test(map) || reserved.test(event))
@@ -96,7 +97,7 @@ export function compile(input: Flowchart, startId?: string): Compilation {
     if (n.tag === 'option' && (!n.choiceId || !g.owners.has(id))) error(id, '选项缺少所属选择或返回编号');
   }
   checkLogic(g, reachable, error, exportIssues);
-  const failed = (): Compilation => ({ issues: [...issues, ...exportIssues], canExport: false });
+  const failed = (): Compilation => ({ issues: trial ? issues : [...issues, ...exportIssues], canExport: false });
   if (issues.some((i) => i.level === '错误')) return failed();
 
   const first = (id: string) => outgoing.get(id)?.[0];
@@ -126,9 +127,6 @@ export function compile(input: Flowchart, startId?: string): Compilation {
       const source = { id: n.id, row: row.id };
       if (row.kind === 'dialogue') {
         section.automatic = !!n.automatic;
-        for (const face of [row.left, row.right])
-          if (face && 'actor' in face && !face.actor.trim())
-            exportIssues.push({ ...source, level: '错误', message: '请填写立绘角色键或改为保持' });
         if (row.cueNote?.trim() && !row.cue?.trim())
           exportIssues.push({ ...source, level: '错误', message: '句内演出缺少 cue 键' });
       }
@@ -142,8 +140,6 @@ export function compile(input: Flowchart, startId?: string): Compilation {
         duration: row.duration,
         cue: row.cue,
         cueNote: row.cueNote,
-        left: row.left,
-        right: row.right,
       });
     };
     while (true) {
@@ -226,7 +222,7 @@ export function compile(input: Flowchart, startId?: string): Compilation {
   checkVisibility(program, exportIssues);
   return {
     program,
-    issues: [...issues, ...exportIssues],
-    canExport: !startId && !exportIssues.some((i) => i.level === '错误'),
+    issues: trial ? issues : [...issues, ...exportIssues],
+    canExport: !trial && !startId && !exportIssues.some((i) => i.level === '错误'),
   };
 }

@@ -6,8 +6,7 @@
 .catalog-tools,
 .catalog-row,
 .branches,
-.group-line,
-.face-hints {
+.group-line {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -219,8 +218,7 @@
 .direction input,
 .direction select,
 .catalog-row input,
-.source-dialog input[type='search'],
-.rehearsal select {
+.source-dialog input[type='search'] {
   padding: 8px;
   border: 1px solid #dce0ef;
   border-radius: 6px;
@@ -240,15 +238,6 @@
 }
 .catalog-tools {
   flex-wrap: wrap;
-}
-.face-hints {
-  justify-content: space-between;
-  color: #6155bd;
-  font-size: 13px;
-  margin: 12px 0;
-}
-.rehearsal select {
-  margin-left: 6px;
 }
 @media (max-width: 1450px) {
   .board .tools {

@@ -1,3 +1,5 @@
+import { RowMenu, useRowDrag, type MenuPoint } from './RowTools';
+import { ComposedText } from './ComposedText';
 import { ActorInput } from './ActorInput';
 import { pages, resultNames } from '../domain/logic';
 import { PackageOpen, SlidersHorizontal, Split } from 'lucide-react';
@@ -18,6 +20,7 @@ import {
   ArrowDown,
   ArrowUp,
   ChevronDown,
+  MoreHorizontal,
   ChevronUp,
   CircleStop,
   CornerDownLeft,
@@ -38,8 +41,9 @@ import {
   kinds,
   label,
   line,
+  merge,
+  mergeTarget,
   lines,
-  parseScript,
   patch,
   remove,
   setLines,
@@ -51,11 +55,17 @@ import { splitPosition, height, optionHeight, routeEdge, rowHeight, width } from
 
 export type CardModel = RFNode<{ node: Node; bundle?: { title: string; expand: () => void } }, 'story'>;
 export type Selection = { ids: string[]; row?: string; edge?: string };
-export type Paste = { id: string; at: number; rows: Row[]; replace: boolean };
+
 export type Update = (c: Flowchart) => Flowchart;
 export interface Actions {
   actors: string[];
   settings: () => void;
+  properties: (id?: string, row?: string) => void;
+  canvas: (id: string) => void;
+
+  lesson: () => void;
+  openFile: () => void;
+  branch: (node: Node) => void;
   preview: (id: string) => void;
   graph: GraphIndex;
   selection: Selection;
@@ -66,7 +76,7 @@ export interface Actions {
   finish: () => void;
   focus: (id: string, key?: string) => void;
   add: (tag: CardKind, from?: string, edge?: string) => void;
-  paste: (v: Paste) => void;
+
   locate: (id: string, key?: string) => void;
 }
 export const Tools = createContext<Actions>(null!);
@@ -97,18 +107,21 @@ function move<T>(arr: T[], from: number, to: number) {
   return next;
 }
 
-export function ScriptLines({ node: n, script = false }: { node: Node; script?: boolean }) {
-  const { graph, actors, edit, type, begin, finish, focus, select, selection, paste } = useContext(Tools);
+export function ScriptLines({ node: n, script = false, initial }: { node: Node; script?: boolean; initial?: Flowchart }) {
+  const { graph, actors, edit, type, begin, finish, focus, select, selection, branch, lesson, openFile } = useContext(Tools);
   const rows = lines(n);
-  const [menu, setMenu] = useState('');
-  const [above, placeAbove] = useState(false);
+  const [menu, setMenu] = useState<MenuPoint>();
   function openMenu(el: HTMLElement, id: string) {
     const rect = el.getBoundingClientRect();
-    const bottom = el.closest('.drawing,.manuscript')!.getBoundingClientRect().bottom;
-    placeAbove(bottom - rect.bottom < 280 && rect.top > 320);
-    setMenu(id);
+    setMenu({id, x:rect.left, y:rect.bottom+4});
   }
-  const write = (next: Row[]) => edit((c) => setLines(c, n, next));
+  const base = (c: Flowchart) => initial && !c.nodes.some(t => t.id === n.id)
+    ? { ...c, nodes: [...c.nodes, n], edges: [...c.edges, ...initial.edges.filter(e => e.targetNodeId === n.id)] } : c;
+  const write = (next: Row[]) => edit((c) => setLines(base(c), n, next));
+  const drag = useRowDrag((from,to) => {
+    write(move(rows,from,to));
+    focus(n.id,rows[from].id);
+  });
   function insert(at: number, kind: RowKind = 'dialogue', actor = '') {
     const r = line(kind, '', actor);
     write([...rows.slice(0, at), r, ...rows.slice(at)]);
@@ -117,7 +130,7 @@ export function ScriptLines({ node: n, script = false }: { node: Node; script?: 
   function update(i: number, partial: Partial<Row>) {
     type((c) =>
       setLines(
-        c,
+        base(c),
         n,
         rows.map((r, j) => (i === j ? { ...r, ...partial } : r))
       )
@@ -131,10 +144,17 @@ export function ScriptLines({ node: n, script = false }: { node: Node; script?: 
       openMenu(e.currentTarget, row.id);
       return;
     }
-    if (e.key === 'Escape') setMenu('');
+    if (e.key === 'Escape') setMenu(undefined);
+    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault();
+      const to = i + (e.key === 'ArrowUp' ? -1 : 1);
+      if (rows[to]) { write(move(rows,i,to)); focus(n.id,row.id); }
+      return;
+    }
+    if (e.key === 'Enter' && initial) { e.preventDefault(); return; }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      setMenu('');
+      setMenu(undefined);
       insert(i + 1, 'dialogue', row.actor);
     }
     if (e.key === 'Backspace' && !row.text && rows.length > 1 && i > 0) {
@@ -161,18 +181,15 @@ export function ScriptLines({ node: n, script = false }: { node: Node; script?: 
             style={script ? undefined : { height: rowHeight(r) }}
             data-row={r.id}
             onClick={activate}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              const from = rows.findIndex((t) => t.id === e.dataTransfer.getData('plot/row'));
-              if (from >= 0 && from !== i) write(move(rows, from, i));
+            {...drag.row(i)}
+            onContextMenu={e=>{
+              e.preventDefault();
+              e.stopPropagation();
+              activate();
+              setMenu({id:r.id,x:e.clientX,y:e.clientY});
             }}
           >
-            <span
-              className="grip"
-              draggable
-              title="拖排行"
-              onDragStart={(e) => e.dataTransfer.setData('plot/row', r.id)}
-            >
+            <span className="grip" {...drag.handle(i,(isLine?r.actor||'旁白':kinds[r.kind])+' · '+(r.text||'空行'),!initial && rows.length>1)}>
               <GripVertical size={13} />
             </span>
             {isLine ? (
@@ -192,8 +209,9 @@ export function ScriptLines({ node: n, script = false }: { node: Node; script?: 
                 {kinds[r.kind]}
               </span>
             )}
-            <textarea
-              ref={(el) => {
+            <ComposedText
+              autoFocus={!!initial}
+              measure={(el) => {
                 if (
                   script &&
                   el &&
@@ -208,7 +226,7 @@ export function ScriptLines({ node: n, script = false }: { node: Node; script?: 
               }}
               className="body"
               aria-label={isLine ? '台词' : kinds[r.kind]}
-              placeholder={isLine ? '输入台词，/ 插入标记' : '填写' + kinds[r.kind]}
+              placeholder={initial ? '写下第一句，回车继续' : isLine ? '输入台词，/ 插入标记' : '填写' + kinds[r.kind]}
               value={r.text}
               rows={1}
               onFocus={() => {
@@ -216,41 +234,22 @@ export function ScriptLines({ node: n, script = false }: { node: Node; script?: 
                 begin();
               }}
               onBlur={finish}
-              onChange={(e) => {
-                setMenu('');
-                update(i, { text: e.target.value });
+              onText={(text) => {
+                setMenu(undefined);
+                update(i, { text });
               }}
               onKeyDown={(e) => key(e, r, i)}
-              onPaste={(e) => {
-                const value = e.clipboardData.getData('text');
-                if (!/[\r\n]/.test(value) && !/^(【.+?】|[^：:]{1,24}[：:])/.test(value)) return;
-                const parsed = parseScript(value);
-                if (!parsed.length) return;
-                e.preventDefault();
-                paste({
-                  id: n.id,
-                  at: r.text || !isLine || r.actor ? i + 1 : i,
-                  rows: parsed,
-                  replace: !r.text && isLine && !r.actor,
-                });
-              }}
             />
-            <button
+            {!initial && <button
               className="reveal"
               tabIndex={-1}
               title="行操作"
-              onClick={(e) => openMenu(e.currentTarget, menu === r.id ? '' : r.id)}
-            >
-              <ChevronDown size={15} />
-            </button>
-            {menu === r.id && (
-              <div
-                className={above ? 'row-menu above' : 'row-menu'}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setMenu('');
-                }}
-              >
+              aria-haspopup="menu"
+              aria-expanded={menu?.id===r.id}
+              onClick={e=>openMenu(e.currentTarget,r.id)}
+            ><MoreHorizontal size={16}/></button>}
+            {menu?.id === r.id && (
+              <RowMenu point={menu} close={()=>setMenu(undefined)}>
                 {(Object.keys(kinds) as RowKind[]).map((k) => (
                   <button
                     key={k}
@@ -269,16 +268,7 @@ export function ScriptLines({ node: n, script = false }: { node: Node; script?: 
                     {kinds[k]}
                   </button>
                 ))}
-                {isLine && (
-                  <button
-                    onClick={() => {
-                      write(rows.map((t) => (t.id === r.id ? { ...t, actor: '' } : t)));
-                      focus(n.id, r.id);
-                    }}
-                  >
-                    设为旁白
-                  </button>
-                )}
+                {(rows.length > 1 || mergeTarget(graph.chart,n)) && <hr/>}
                 {i > 0 && (
                   <button
                     onClick={() => {
@@ -291,25 +281,37 @@ export function ScriptLines({ node: n, script = false }: { node: Node; script?: 
                     从此行拆分
                   </button>
                 )}
-                <button onClick={() => write(rows.filter((t) => t.id !== r.id))}>
+                {[-1, 1].map(d => rows[i+d] && <button key={d} onClick={() => {
+                  write(move(rows, i, i+d)); focus(n.id, r.id);
+                }}>{d < 0 ? '上移一行' : '下移一行'}</button>)}
+                {mergeTarget(graph.chart, n) && <button onClick={() => {
+                  edit(c => merge(c, n)); focus(n.id, r.id);
+                }}>合并下一段</button>}
+                {!initial && <><hr/><button className="delete-line" onClick={() => {
+                  const next = rows.filter(t => t.id !== r.id);
+                  if (!next.length) next.push(line());
+                  write(next); focus(n.id, next[Math.min(i,next.length-1)].id);
+                }}>
                   <Trash2 />
                   删除行
-                </button>
-                <button>关闭</button>
-              </div>
+                </button></>}
+              </RowMenu>
             )}
           </div>
         );
       })}
-      <div className="row-actions">
-        <button onClick={() => insert(rows.length, 'dialogue', rows[rows.length - 1]?.actor)}>
-          <Plus />
-          对白
-        </button>
-        <button onClick={() => insert(rows.length, 'stage')}>演出</button>
-        <button onClick={() => insert(rows.length, 'dev')}>开发备注</button>
-        <button onClick={() => insert(rows.length, 'comment')}>创作备注</button>
-      </div>
+      {initial ? <div className="first-actions">
+        <p>Enter 续写　·　Shift + Enter 换行　·　说话人留空为旁白</p>
+        <button onClick={openFile}>打开文件</button>
+        <button onClick={lesson}>试写教学副本</button>
+      </div> : <div className="row-actions">
+        {(['dialogue','stage','comment'] as const).map(kind =>
+          <button key={kind} className={'add-row '+kind}
+            onClick={()=>insert(rows.length,kind,kind==='dialogue'?rows[rows.length-1]?.actor:undefined)}>
+            <Plus/>{script?'添加':''}{kinds[kind]}
+          </button>)}
+        {script && !n.optionOrder?.length && <button className="add-branch" onClick={() => branch(n)}><GitFork/>添加选择</button>}
+      </div>}
     </div>
   );
 
@@ -342,6 +344,7 @@ function Options({ node: n }: { node: Node }) {
       patch(c, n.id, { optionOrder: move(order, order.indexOf(items[from].id), order.indexOf(items[to].id)) })
     );
   };
+  const drag = useRowDrag(reorder);
   return (
     <div className="choice-list nodrag" onClick={(e) => e.stopPropagation()}>
       {items.map((o, i) => (
@@ -350,19 +353,15 @@ function Options({ node: n }: { node: Node }) {
           data-row={o.id}
           key={o.id}
           style={{ height: optionHeight(o.text) }}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            const from = items.findIndex((t) => t.id === e.dataTransfer.getData('plot/option'));
-            if (from >= 0) reorder(from, i);
-          }}
+          {...(!present && !(condition && i===items.length-1) ? drag.row(i) : {})}
         >
-          <span className="grip" draggable onDragStart={(e) => e.dataTransfer.setData('plot/option', o.id)}>
+          <span className="grip" {...drag.handle(i, (i+1)+' · '+o.text, !present && !(condition && i===items.length-1))}>
             <GripVertical size={13} />
           </span>
           <span className="option-num" title={'返回值 ' + o.choiceId}>
             {i + 1}
           </span>
-          <textarea
+          <ComposedText
             rows={1}
             className="body"
             aria-label="选项正文"
@@ -374,7 +373,7 @@ function Options({ node: n }: { node: Node }) {
               begin();
             }}
             onBlur={finish}
-            onChange={(e) => type((c) => patch(c, o.id, { text: e.target.value }))}
+            onText={text => type(c => patch(c, o.id, { text }))}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
                 e.preventDefault();
@@ -402,7 +401,7 @@ function Options({ node: n }: { node: Node }) {
               </button>
             </div>
           )}
-          {o.explicitEnd && <span className="end-label">结束</span>}
+          {!present && !graph.edges.some(e=>e.sourceNodeId===o.id) && <span className="end-label">结束</span>}
           <Output id={o.id} side />
         </div>
       ))}

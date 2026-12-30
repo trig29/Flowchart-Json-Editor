@@ -4,7 +4,7 @@ import type { Page } from 'playwright-core';
 
 export async function logicUI(p: Page) {
   const click = async (name: string) => p.getByRole('button', { name, exact: true }).click();
-  const tool = async (name: string) => p.locator('.tools').getByRole('button', { name, exact: true }).click();
+  const tool = async (name: string) => p.locator(name === '预演' ? '.top' : '.tools').getByRole('button', { name, exact: true }).click();
   async function open(name: string) {
     const raw = await readFile('tests/fixtures/' + name + '.plot.json', 'utf8');
     await p.evaluate(
@@ -15,7 +15,8 @@ export async function logicUI(p: Page) {
       },
       { raw, name }
     );
-    await p.locator('.top').getByRole('button', { name: '打开', exact: true }).click();
+    await p.locator('.top').getByRole('button',{name:'文件',exact:true}).click();
+  await p.locator('.top').getByRole('button', { name: '打开', exact: true }).click();
     await p.getByText(name + '.plot.json', { exact: true }).waitFor();
   }
   await open('天台话题');
@@ -40,6 +41,8 @@ export async function logicUI(p: Page) {
   await p.getByTitle('退出预演').click();
   await p.getByLabel('切换对白图').selectOption('topics');
   await p.locator('.option textarea').nth(2).focus();
+  await click('属性');
+  await p.locator('.branch-logic summary').nth(2).click();
   await p.locator('details[open] .once input').waitFor();
   assert.ok(await p.locator('details[open] .once input').isChecked());
   await click('从此节点预演');
@@ -60,6 +63,7 @@ export async function logicUI(p: Page) {
   await panel.getByText('正是这个。', { exact: true }).waitFor();
   await p.getByTitle('退出预演').click();
   await open('天台随身物品');
+  await click('项目');
   await click('变量与对白图');
   await p.locator('.variable').first().getByLabel('值').selectOption('true');
   await p.screenshot({ path: '.cache/logic-settings.png' });
@@ -70,24 +74,29 @@ export async function logicUI(p: Page) {
   await next();
   await panel.getByText('吹了一会儿风。', { exact: true }).waitFor();
   await p.getByTitle('退出预演').click();
-  await p.getByTitle('更多导出与恢复').click();
+  await p.getByTitle('交付与导出').click();
   await click('导出游戏文件');
   await p
     .locator('.code-view')
     .getByText(/roof_talk_1_1_book/)
     .waitFor();
   await click('返回编辑');
+  await p.locator('.top').getByRole('button',{name:'文件',exact:true}).click();
   await p.locator('.top').getByRole('button', { name: '新建' }).click();
+  await click('项目');
   await click('变量与对白图');
   await p.getByLabel('新变量名').fill('交谈次数');
   await click('添加变量');
   await click('添加对白图');
   await p.getByLabel('对白键').last().fill('chapter_2');
   await click('应用设置');
+  await tool('更多节点');
   await tool('状态');
+  await click('属性');
   await click('添加动作');
   await p.getByLabel('切换对白图').selectOption('main');
   await tool('选择');
+  await p.locator('.branch-logic summary').first().click();
   await p.locator('details[open] .once input').check();
   const active = p.locator('details[open]');
   await active.getByText('添加条件').click();
@@ -98,6 +107,7 @@ export async function logicUI(p: Page) {
   await p.evaluate(() => {
     (window as any).io.save = 'ui-test.plot.json';
   });
+  await p.locator('.top').getByRole('button',{name:'文件',exact:true}).click();
   await click('另存为');
   await p.waitForFunction(() => !!(window as any).io.files['ui-test.plot.json']);
   const result = await p.evaluate(() => JSON.parse((window as any).io.files['ui-test.plot.json']));

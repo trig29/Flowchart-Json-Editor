@@ -170,8 +170,7 @@ hr {
   inset: 0;
   z-index: 25;
 }
-.more,
-.row-menu {
+.more {
   display: grid;
   position: fixed;
   z-index: 30;
@@ -187,8 +186,7 @@ hr {
   padding: 6px 10px;
   color: var(--minor);
 }
-.more button,
-.row-menu button {
+.more button {
   justify-content: flex-start;
 }
 .workspace {
@@ -338,8 +336,7 @@ hr {
   line-height: 1.8;
 }
 .fields input,
-.fields select,
-.import-text {
+.fields select {
   margin-top: 6px;
   display: block;
   padding: 8px 10px;
@@ -356,8 +353,7 @@ textarea::placeholder {
   color: #969db0;
 }
 .fields input:focus,
-.fields select:focus,
-.import-text:focus {
+.fields select:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--soft);
   background: white;
@@ -496,9 +492,6 @@ kbd {
   border: 1.5px dashed #afa8e2;
   border-radius: 10px;
 }
-.react-flow__node:has(.row-menu) {
-  z-index: 1200 !important;
-}
 .layout-hint {
   display: flex;
   align-items: center;
@@ -516,16 +509,6 @@ kbd {
 }
 .layout-hint button {
   color: var(--accent);
-}
-.row-menu.above {
-  top: auto;
-  bottom: 36px;
-}
-.row-menu {
-  position: absolute;
-  right: 4px;
-  top: 36px;
-  font-size: 12px;
 }
 .script-row {
   display: flex;
@@ -547,10 +530,6 @@ kbd {
 .script-row.stage {
   background: #fffaef;
   color: #88570c;
-}
-.script-row.dev {
-  background: #eff8fd;
-  color: #246988;
 }
 .script-row.comment {
   background: #f6f5f9;
@@ -861,28 +840,16 @@ kbd {
   padding: 14px 0 2px;
   justify-content: flex-end;
 }
-.plot-row,
-.paste-line {
+.plot-row {
   display: flex;
   gap: 10px;
   padding: 7px 0;
   align-items: baseline;
   border-bottom: 1px solid var(--line);
 }
-.plot-row span,
-.paste-line span {
+.plot-row span {
   flex: 1;
   white-space: pre-wrap;
-}
-.paste-line b {
-  font-size: 12px;
-  flex: 0 0 90px;
-  color: var(--accent);
-}
-.import-text {
-  height: 130px;
-  resize: vertical;
-  margin-bottom: 10px;
 }
 .panelHeader {
   font-size: 11px;
@@ -1100,11 +1067,3 @@ kbd {
   gap: 8px;
   margin-top: 12px;
 }
-
-.source-dialog:has(.guide) { width: min(730px, 92vw); }
-.guide nav { display: flex; gap: 10px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
-.guide article { max-height: 49vh; overflow: auto; padding: 4px 18px 4px 2px; }
-.guide article h3 { margin: 18px 0 6px; font-size: 16px; }
-.guide article p { white-space: pre-line; color: var(--ink); font-size: 14px; margin: 0 0 10px; }
-.guide footer { border-top: 1px solid var(--line); }
-.guide small { margin-right: auto; color: var(--minor); }

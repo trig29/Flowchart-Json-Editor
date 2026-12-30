@@ -1,17 +1,15 @@
 import { stateEmitter } from './state';
 import { ordered, type Branch, type Compilation, type Program, type Section, type Source } from '../../compiler';
 
-import type { Portrait } from '../../models/types';
-const side = (p?: Portrait) => (!p ? {} : 'clear' in p ? { clear: true } : { actor: p.actor, face: p.face });
 type Line =
-  | { actor: string; line: string; duration?: number; cue?: string; face?: ReturnType<typeof side>[] }
+  | { actor: string; line: string; duration?: number; cue?: string }
   | { pause_flag: true }
   | { end_flag: true }
   | { choose_flag: true; choices: { id: number; content: string; judge?: Record<string, boolean> }[] }
   | { present_item: { item_name: string; correct_block: number; wrong_block: number; missing_block: number } };
 type Command = { source: Source } & (
   | { kind: 'play'; cues: { source: Source; text: string }[]; block: number; resume: boolean; branches?: Branch[] }
-  | { kind: 'note'; text: string; stageId?: string }
+  | { kind: 'stage'; text: string; stageId?: string }
 );
 type LocatedLine = { line: Line; source: Source; choices?: Branch[] };
 export type Output = { name: string; content: string; locations: (Source | undefined)[] };
@@ -32,13 +30,13 @@ function lower(section: Section, program: Program) {
   steps.forEach((s, i) => {
     if (s.kind === 'visit' || s.kind === 'action' || s.kind === 'condition') return;
     const { source } = s;
-    if (s.kind === 'stage' || s.kind === 'dev') {
+    if (s.kind === 'stage') {
       // Only split a running call if there is something left to resume.
-      if (s.kind === 'stage' && active && i < last) {
+      if (active && i < last) {
         lines.push({ line: { pause_flag: true }, source });
         active = undefined;
       }
-      commands.push({ kind: 'note', source, text: s.text, stageId: s.stageId });
+      commands.push({ kind: 'stage', source, text: s.text, stageId: s.stageId });
       return;
     }
     if (!active) {
@@ -81,7 +79,6 @@ function lower(section: Section, program: Program) {
           line: s.text,
           duration: s.duration,
           cue: s.cue?.trim() || undefined,
-          face: s.left || s.right ? [side(s.left), side(s.right)] : undefined,
         },
       });
       if (i === last) lines.push({ source, line: { end_flag: true } });
@@ -196,7 +193,7 @@ function renderScript(program: Program, groups: Command[][]): Output {
     let hasChoice = false;
     let executable = false;
     for (const c of group) {
-      if (c.kind === 'note') {
+      if (c.kind === 'stage') {
         if (c.stageId && rows[rows.length - 1]) emit(0, '');
         const parts = commentLines(c.text);
         parts.forEach((t, i) => {
