@@ -5,6 +5,7 @@ const path = require('node:path');
 const os = require('node:os');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
+const { path7za } = require('7zip-bin');
 const { version } = require('../package.json');
 fs.mkdirSync('.cache', { recursive: true });
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), '剧情编辑器 离线 '));
@@ -16,7 +17,7 @@ if (!process.argv[2]) {
   const suffix = mac ? 'mac-' + process.arch : 'win-x64';
   const zip = (mac ? 'release/m6/' : 'release/windows/') + 'PlotEditor-' + version + '-' + suffix + '.zip';
   if (mac) execFileSync('ditto', ['-x', '-k', zip, dir]);
-  else execFileSync('tar', ['-xf', zip, '-C', dir]);
+  else execFileSync(path7za, ['x', '-y', zip, '-o' + dir], { windowsHide: true });
 }
 const contents = path.dirname(path.dirname(exe));
 if (mac) execFileSync('codesign', ['--verify', '--deep', '--strict', path.dirname(contents)]);
@@ -93,6 +94,11 @@ async function run(profile, task, source = shared, save = profile === '编剧' ?
     await app.close();
   }
 }
+// Hosted Windows desktops may start below the breakpoint for two sidebars.
+async function selectChoice(p) {
+  if (!await p.locator('.outline').isVisible()) await p.getByTitle('大纲与文件').click();
+  await button(p.locator('.outline'), '选择').click();
+}
 async function writer(p) {
   const tool = (name) => button(p.locator(name === '预演' ? '.top' : '.tools'), name);
   await button(p.locator('.top'),'流程图').click();
@@ -118,7 +124,8 @@ async function writer(p) {
   await button(exits.first(), '对白').click();
   await p.locator('article.passage').nth(1).locator('textarea:focus').waitFor();
   await p.keyboard.insertText('风太大了。');
-  await button(p.locator('.outline'), '选择').click();
+  await selectChoice(p);
+  if (!await p.locator('.inspector').isVisible()) await p.getByTitle('属性', {exact:true}).click();
   await button(exits.last(), '对白').click();
   await p.locator('article.passage').last().locator('textarea:focus').waitFor();
   await p.keyboard.insertText('等风停了再说吧。');
@@ -147,7 +154,7 @@ async function developer(p) {
   await rows.nth(1).locator('textarea:focus').waitFor();
   await p.keyboard.insertText('……');
   await rows.nth(1).locator('.actor').fill('章桐');
-  await button(p.locator('.outline'), '选择').click();
+  await selectChoice(p);
   await p.getByTitle('上移选项').last().click();
   await p.keyboard.press('ControlOrMeta+s');
   await button(p.locator('.top'), '预演').click();
@@ -207,7 +214,7 @@ async function developer(p) {
   await button(p, '保存交付包').click();
   await p.locator('.success').waitFor();
   const unzip = (entry) =>
-    execFileSync('tar', ['-xOf', path.join(dir, 'roof_talk_5.zip'), entry], { encoding: 'utf8' });
+    execFileSync(path7za, ['x', '-so', path.join(dir, 'roof_talk_5.zip'), entry], { encoding: 'utf8', windowsHide: true });
   assert.equal(unzip('game/roof.json'), json);
   assert.equal(unzip('game/roof_talk_5.gd'), script);
   assert.deepEqual(
@@ -276,7 +283,7 @@ async function developer(p) {
   await run(
     '教学 演练',
     async (p) => {
-      await button(p, '帮助中心').click();
+      await p.keyboard.press('F1');
       await p.locator('dialog').getByText(new RegExp(version)).waitFor();
       await button(p, '开发者合入').click();
       await p

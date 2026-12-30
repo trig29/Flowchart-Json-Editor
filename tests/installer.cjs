@@ -25,7 +25,7 @@ try {
     execFileSync('tar', ['-xf', archive, '-C', target]);
   }
   const portable = path.join(dir, 'PlotEditor');
-  execFileSync('tar', ['-xf', base + '.zip', '-C', dir], { windowsHide: true });
+  execFileSync(require('7zip-bin').path7za, ['x', '-y', base + '.zip', '-o' + dir], { windowsHide: true });
   function compare(relative = '') {
     const folder = path.join(portable, relative);
     const names = fs.readdirSync(folder).sort();

@@ -131,7 +131,7 @@ npm run test:mac
 
 | 命令 | 工作内容 |
 |---|---|
-| `npm run typecheck`、`npm test` | 类型、编译器、源稿、教学输出与备份恢复，归档测试使用系统 tar |
+| `npm run typecheck`、`npm test` | 类型、编译器、源稿、教学输出与备份恢复，ZIP 归档测试使用项目内的 7-Zip |
 | `npm run test:ui` | 构建并回归写作流程，Mac 默认使用 Chrome，Windows 默认使用 Edge，可用 `PLOT_BROWSER` 指定浏览器通道 |
 | `npm run test:desktop` | 构建并验证 Electron 真实文件读写、备份和图片导出 |
 

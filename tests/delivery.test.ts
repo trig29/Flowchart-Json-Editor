@@ -4,6 +4,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { path7za } from '7zip-bin';
 import { deliver } from '../electron/delivery';
 import { compile } from '../src/compiler';
 import { readV2 } from '../src/domain/document';
@@ -33,7 +34,7 @@ test('双文件失败回滚，同名手写内容保留，ZIP 三个文件属于�
     assert.equal(await readFile(join(second, gd.name), 'utf8'), gd.content);
     assert.equal(await readFile(join(second, json.name), 'utf8'), json.content);
     const zip = await deliver(parent, { ...data, source });
-    const unzip = (entry: string) => execFileSync('tar', ['-xOf', zip, entry], { encoding: 'utf8' });
+    const unzip = (entry: string) => execFileSync(path7za, ['x', '-so', zip, entry], { encoding: 'utf8', windowsHide: true });
     assert.equal(unzip('source/roof_talk_5.plot.json'), source);
     assert.equal(unzip('game/' + gd.name), gd.content);
     assert.equal(unzip('game/' + json.name), json.content);

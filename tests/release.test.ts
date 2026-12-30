@@ -4,6 +4,7 @@ import { mkdtemp, readFile, mkdir, writeFile, rm, readdir } from 'node:fs/promis
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
+import { path7za } from '7zip-bin';
 import { backupProject } from '../electron/backup';
 import { readV2 } from '../src/domain/document';
 import { compile } from '../src/compiler';
@@ -60,7 +61,7 @@ test('项目备份不会相互覆盖，解压中文路径及上一版后可继�
   for (const [i, zip] of [old, next].entries()) {
     const dest = join(folder, '恢复 ' + i);
     await mkdir(dest);
-    execFileSync('tar', ['-xf', zip, '-C', dest]);
+    execFileSync(path7za, ['x', '-y', zip, '-o' + dest], { windowsHide: true });
     assert.deepEqual(await readdir(dest), ['第一 章']);
     const file = join(dest, '第一 章', name);
     const data = await readFile(file, 'utf8');

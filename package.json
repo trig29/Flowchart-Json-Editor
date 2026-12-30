@@ -39,6 +39,7 @@
   "author": "",
   "license": "MIT",
   "devDependencies": {
+    "7zip-bin": "~5.2.0",
     "@electron/asar": "^3.4.1",
     "@types/archiver": "^6.0.3",
     "@types/node": "^20.10.0",
