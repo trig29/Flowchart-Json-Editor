@@ -1,4 +1,4 @@
-# Plot Editor 2.0.0-rc.4 · M10
+# Plot Editor 2.0.0-rc.5 · M10
 
 支持 macOS 和 Windows x64 的离线剧情编辑器。编剧使用画布或剧本视图写作、预演并交付一个 .plot.json。可导出 Word 文档供批注，或用 PNG 分享当前对白图。
 
@@ -19,7 +19,7 @@
 
 1. 按系统选择版本。日常使用无需安装 Node.js、Python 或 Godot。
    - **macOS**：解压对应架构的 ZIP，把 `PlotEditor.app` 拖到「应用程序」后打开。Apple Silicon 使用 `mac-arm64` 版。当前构建仅作本地临时签名，未做 Apple 公证，其他机器上可能遇到系统拦截。
-   - **Windows**：运行安装包 `PlotEditor-2.0.0-rc.4-win-x64-Setup.exe`，或将同版本 ZIP 完整解压到新目录后运行 `PlotEditor/PlotEditor.exe`。Windows 候选版未签名。
+   - **Windows**：运行安装包 `PlotEditor-2.0.0-rc.5-win-x64-Setup.exe`，或将同版本 ZIP 完整解压到新目录后运行 `PlotEditor/PlotEditor.exe`。Windows 候选版未签名。
 2. 左下角「帮助中心」或 F1 打开离线功能手册。进入「示例剧本」打开《天台上的纸飞机》的副本，按 ⌘S（Windows 用 Ctrl+S）保存到自己的目录。依次试走两个选项，核对纸飞机的落点。
 3. 阅读[编剧快速上手](./docs/指南/编剧快速上手.txt)、[开发者接收与合入](./docs/指南/开发者接收与合入.txt)及[迁移与恢复](./docs/指南/迁移与恢复.txt)。[教学源稿](./docs/教学剧本/source/plot_lesson.plot.json)对应 [roof.json](./docs/教学剧本/game/roof.json) 和 [plot_lesson.gd](./docs/教学剧本/game/plot_lesson.gd)。
 
@@ -123,7 +123,7 @@ npm run dist:mac
 npm run test:mac
 ```
 
-- 在 Apple Silicon 上，应用位于 `release/m6/mac-arm64/PlotEditor.app`，压缩包为 `release/m6/PlotEditor-2.0.0-rc.4-mac-arm64.zip`。只需生成应用时运行 `npm run pack:mac`。
+- 在 Apple Silicon 上，应用位于 `release/m6/mac-arm64/PlotEditor.app`，压缩包为 `release/m6/PlotEditor-2.0.0-rc.5-mac-arm64.zip`。只需生成应用时运行 `npm run pack:mac`。
 - `test:mac` 解压 ZIP 并验证签名，再用六个临时用户目录验证离线写作、交接、导出和恢复。测试会自动代选文件对话框。
 - 在 Finder 中右键点击应用，选择「显示包内容」，可在 `Contents/Resources/` 找到使用指南、教学剧本及样例。请将样例复制到工作目录后再编辑，以免自动保存改动应用包。
 
@@ -150,7 +150,7 @@ npm run test:release
 | 命令 | 工作内容 |
 |---|---|
 | `npm run pack:win` 或 `npm run pack` | 生成 `release/windows/win-unpacked/PlotEditor.exe` 和配套资源 |
-| `npm run trial` | 生成 `release/windows/PlotEditor-2.0.0-rc.4-win-x64.zip` |
+| `npm run trial` | 生成 `release/windows/PlotEditor-2.0.0-rc.5-win-x64.zip` |
 | `npm run dist:win` 或 `npm run dist` | 生成同一份应用的 NSIS 安装包与免安装 ZIP |
 | `npm run test:trial` | 在 Windows 上解压 ZIP，在六个临时用户目录中验证离线使用 |
 | `npm run test:release` | 解出 NSIS 内的应用并逐文件对比 ZIP，校验程序架构、图标、版本、应用资源和帮助截图。Windows 验证机需安装完整版 7-Zip，可用 `SEVEN_ZIP` 指定 7z.exe |
