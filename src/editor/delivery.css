@@ -2,7 +2,7 @@
   width: min(880px, 93vw);
   max-height: 91vh;
 }
-.delivery {
+.source-dialog .delivery {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -197,3 +197,35 @@
 .more hr {
   margin: 4px;
 }
+
+.source-dialog:has(.script-export) { max-height: 92vh }
+.script-export { display:grid; gap:10px }
+.script-export fieldset {
+  border:0; padding:0; margin:0; min-width:0;
+  display:grid; grid-template-columns: 78px 1fr 1fr; gap:6px; align-items:center;
+}
+.script-export legend { float:left; font-weight:600 }
+.source-dialog .script-export label { display:flex; gap:7px; align-items:center; padding:8px; border-radius:7px }
+.script-export label:has(input:checked) { color:var(--accent); background:var(--soft) }
+.script-export label:has(input:disabled) { opacity:.55; cursor:default }
+.script-export input { accent-color:var(--accent) }
+.script-export > p { margin:-6px 0 0 84px; line-height:1.6 }
+.script-export p.danger { color:#b02c41 }
+.script-summary { display:flex; justify-content:space-between; font-weight:600; margin-top:6px }
+.script-summary span { color:var(--minor); font-size:13px }
+.script-preview {
+  height:clamp(156px,36vh,380px); overflow:auto; padding:16px 20px; white-space:pre-wrap;
+  border-radius:10px; border:1px solid var(--line); background:white; color:#151515;
+  --script-sans:"PingFang SC","Microsoft YaHei",sans-serif;
+  font:15px/1.75 "Songti SC",SimSun,serif;
+}
+.script-preview strong { display:block; font:700 23px/1.3 var(--script-sans) }
+.script-preview small { display:block; margin:1em 0 2.5em; font:12px/1.4 var(--script-sans); color:#606974 }
+.script-preview [data-level] { margin-left:1.9rem; padding-left:1.7rem; border-left:2px solid #a6adce }
+.script-preview [data-level="2"] { margin-left:5.5rem }
+.script-preview [data-tone="green"] { border-color:#86b7b3 }
+.script-preview [data-start] { margin-top:1em }
+.excerpt-dialogue b,.excerpt-option { font-family:var(--script-sans); font-weight:700 }
+.excerpt-stage,.excerpt-direction { color:#5b626c; font-style:italic }
+.excerpt-option { color:#343754 }
+.excerpt-comment { color:#963e43; font-size:14px }

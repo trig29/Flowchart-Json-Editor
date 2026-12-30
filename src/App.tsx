@@ -29,6 +29,7 @@ import {
   Play,
   Archive,
   FileCode2,
+  FileText,
   AlertCircle,
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -61,6 +62,7 @@ import type { Flowchart, Position, ViewState } from './models/types';
 import { createFlowchart } from './models/flowchart';
 import { compile } from './compiler';
 import { generate } from './exporters/godot';
+import { ScriptExport } from './editor/ScriptExport';
 import { Delivery, type Review } from './editor/Delivery';
 import { Rehearsal, start, type Replay } from './preview/Rehearsal';
 import { serializePlot, reconcileIds } from './domain/document';
@@ -117,6 +119,7 @@ function App() {
 
 function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
   const { state, stateRef, setState, setStateWithHistory, startTransaction, commitTransaction } = history;
+  const [exportingScript, setExportingScript] = useState(false);
   const [review, setReview] = useState<Review>();
   const [replay, setReplay] = useState<Replay>();
   const playing = !!replay;
@@ -714,6 +717,7 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
         panel && <Lookup diff={panel === 'diff'} close={() => show(undefined)} />
       )}
       {settings && <Settings close={() => configure(false)} go={go} />}
+      {exportingScript && <ScriptExport graph={graph} route={script} close={() => setExportingScript(false)} />}
       {review && (
         <Delivery
           review={review}
@@ -791,6 +795,9 @@ function Workspace({ history, files, view, clipboard }: WorkspaceProps) {
             {menu==='delivery' && <>
               <button onClick={()=>files.save('export')}><ArrowDownToLine/>导出可编辑副本</button>
               <small>发给编剧 · 继续编辑当前稿件</small>
+              <hr/>
+              <button onClick={()=>setExportingScript(true)}><FileText/>导出文本剧本</button>
+              <small>Word 文档或纯文本</small>
               <hr/>
               <button onClick={()=>image('png')}><ImageDown/>导出 PNG</button>
               <button onClick={()=>image('svg')}><ImageDown/>导出 SVG</button>

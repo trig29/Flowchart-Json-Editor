@@ -76,7 +76,7 @@ try {
       fs.writeFileSync(out, asar.extractFile(bundle, f.slice(1)));
     }
     for (const suite of ['tests/m10.cjs','tests/help.cjs']) {
-      execFileSync(process.execPath,[suite,extracted],{stdio:'inherit',env:{...process.env,PLOT_WINDOWS_UI:'1'}});
+      execFileSync(process.execPath,[suite,extracted],{stdio:'inherit',env:{...process.env,NODE_PATH:path.resolve('node_modules'),PLOT_WINDOWS_UI:'1'}});
     }
   }
 } finally {

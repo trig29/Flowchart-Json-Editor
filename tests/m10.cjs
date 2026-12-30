@@ -32,8 +32,15 @@ async function main(){
     calls++; await writePlot(source,data,{expected});return {success:true,path:source};
   });
   await page.exposeFunction('readTest',()=>({success:true,path:source,data:fs.readFileSync(source,'utf8')}));
+  const {saveScript}=require(path.join(root,'dist/scriptExport.js'));
+  const exported=path.join(dir,'送审稿');
+  let canceled=true;
+  await page.exposeFunction('exportTest',async(doc,format)=>{
+    if(canceled){canceled=false;return {success:false}}
+    return {success:true,path:await saveScript(exported+'.'+format,doc,format)};
+  });
   await page.addInitScript(()=>{
-    window.electronAPI={saveFile:data=>window.writeTest(data),saveFileToPath:(_,data,expected)=>window.writeTest(data,expected),loadFile:window.readTest};
+    window.electronAPI={exportScript:window.exportTest,saveFile:data=>window.writeTest(data),saveFileToPath:(_,data,expected)=>window.writeTest(data,expected),loadFile:window.readTest};
   });
   const status=text=>page.locator('.save-state').getByText(text,{exact:true}).or(page.locator('.save-state').filter({hasText:text})).first().waitFor();
   try{
@@ -89,6 +96,14 @@ async function main(){
     }
     await click('添加备注','.manuscript');
     await rows.nth(2).fill('仅自己可见的测试内容');
+    await header('交付');await click('导出文本剧本','.app-menu');
+    const excerpt=page.locator('.script-preview');
+    assert.match(await excerpt.innerText(),/【备注】仅自己可见/);
+    assert.match(await page.locator('.script-export .danger').innerText(),/1 条备注/);
+    await page.getByLabel('包含备注').uncheck();
+    assert.doesNotMatch(await excerpt.innerText(),/仅自己可见/);
+    assert.equal(await page.locator('.script-export .danger').count(),0);
+    await click('取消','dialog');
     await rows.nth(2).click({button:'right'});
     await menu.getByText('删除行').click();
     assert.equal(await rows.count(),2);
@@ -112,6 +127,27 @@ async function main(){
     assert.equal(await manuscript.locator('button.current-route').count(),0);
     await page.locator('.manuscript').evaluate(e=>e.scrollTop=130);
     await shot('choices');
+    await header('交付');await click('导出文本剧本','.app-menu');
+    assert.match(await excerpt.innerText(),/最后一班车/);
+    assert.doesNotMatch(await excerpt.innerText(),/先走吧/);
+    await shot('export-script');
+    await click('导出 Word','dialog');
+    await page.locator('dialog button.primary:enabled').waitFor();
+    assert.ok(!fs.existsSync(exported+'.docx'));
+    await page.getByLabel('全部分支',{exact:true}).check();
+    assert.match(await excerpt.innerText(),/先走吧/);
+    assert.match(await excerpt.innerText(),/生成时间/);
+    assert.doesNotMatch(await excerpt.innerText(),/转到第|结束|对白段|旁白：/);
+    assert.equal(await excerpt.locator('.excerpt-option[data-level="1"]').count(),2);
+    assert.equal(await excerpt.locator('.excerpt-dialogue[data-level="1"]').count(),1);
+    await click('导出 Word','dialog');await click('完成','dialog');
+    assert.equal(fs.readFileSync(exported+'.docx').subarray(0,2).toString(),'PK');
+    await header('交付');await click('导出文本剧本','.app-menu');
+    await page.getByLabel('纯文本 (.txt)').check();
+    await click('导出 TXT','dialog');await click('完成','dialog');
+    const text=fs.readFileSync(exported+'.txt','utf8');
+    assert.match(text,/最后一班车/);assert.doesNotMatch(text,/先走吧/);
+    assert.equal(calls,0);
     await page.locator('.choice-block .block-trash').click();
     await click('取消','dialog');assert.equal(await opts.count(),2);
     await page.locator('.choice-block .block-trash').click();

@@ -10,7 +10,7 @@ export function plotPath(file: string) {
 const key = (file: string) => path.resolve(file).toLowerCase();
 const writers = new Set<string>();
 
-async function replace(file: string, text: string) {
+export async function replace(file: string, text: string | Buffer) {
   const temp = file + '.' + randomUUID() + '.tmp';
   try {
     await fs.writeFile(temp, text, { encoding: 'utf8', flag: 'wx' });

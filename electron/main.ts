@@ -5,6 +5,8 @@
 
 import { app, BrowserWindow, dialog, ipcMain, Menu, screen } from 'electron';
 import * as fs from 'fs/promises';
+import { saveScript } from './scriptExport';
+import type { ScriptDocument, ScriptFormat } from '../src/types/scriptExport';
 import { backupProject } from './backup';
 import * as path from 'path';
 import { checkWindowsName, windowsSuggestion } from './windows';
@@ -109,6 +111,19 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit();
   }
+});
+
+ipcMain.handle('export-script', async (_, doc: ScriptDocument, format: ScriptFormat) => {
+  if (format !== 'docx' && format !== 'txt') throw Error('剧本格式无效');
+  const stem = Array.from(doc.title.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')).slice(0, 48).join('');
+  const name = format === 'docx' ? 'Word 文档' : '纯文本';
+  const result = await dialog.showSaveDialog(mainWindow!, {
+    title: '导出文本剧本',
+    filters: [{ name, extensions: [format] }],
+    defaultPath: dialogPath(stem + '-' + (doc.scope === '当前阅读路径' ? '当前路径' : '全部分支') + '.' + format),
+  });
+  if (result.canceled || !result.filePath) return { success: false };
+  return { success: true, path: await saveScript(result.filePath, doc, format) };
 });
 
 ipcMain.handle('deliver-event', async (_, data: Delivery) => {

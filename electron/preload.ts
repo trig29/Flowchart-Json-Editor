@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('file-command', listener);
     return () => { ipcRenderer.removeListener('file-command', listener); };
   },
+  exportScript: (doc: unknown, format: string) => ipcRenderer.invoke('export-script', doc, format),
   deliverEvent: (data: unknown) => ipcRenderer.invoke('deliver-event', data),
   saveFile: (data: string, suggestion: string, exclude: string[]) => ipcRenderer.invoke('save-file', data, suggestion, exclude),
   loadFile: () => ipcRenderer.invoke('load-file'),

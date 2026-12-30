@@ -13,7 +13,7 @@ export function checkWindowsName(name: string) {
 // Only sanitize the suggested filename. Never silently redirect a user-selected path.
 export function windowsSuggestion(suggestion: string, fallbackDir: string) {
   const { dir, base } = win32.parse(suggestion);
-  const suffix = base.match(/(?:\.plot)?\.json$|\.(?:svg|png)$/i)?.[0] || '';
+  const suffix = base.match(/(?:\.plot)?\.json$|\.(?:svg|png|docx|txt)$/i)?.[0] || '';
   const title = suffix ? base.slice(0, -suffix.length) : base;
   let stem = Array.from(title).map(c => invalid.test(c) ? '_' : c).join('')
     .slice(0, 160).replace(/[\uD800-\uDBFF]$/, '').replace(/[. ]+$/, '') || '未命名';
